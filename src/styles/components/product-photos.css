@@ -33,8 +33,13 @@
 
 .product-photo-tile {
   width: 100%;
-  aspect-ratio: 4 / 3;
-  font-size: clamp(22px, 2.4vw, 32px);
+  height: clamp(52px, 8vh, 76px);
+  font-size: clamp(18px, 2vw, 26px);
+}
+
+.product-photo-tile img {
+  object-fit: contain;
+  background: #ffffff;
 }
 
 .product-photo-thumb {
@@ -52,13 +57,18 @@
 }
 
 /* ---------- Kartu produk di Kasir ---------- */
+/* Grid & ukuran kartu tetap pakai gaya lama (cashier.css). Baris grid
+   mengikuti isi kartu supaya nama/harga tidak terpotong. */
 .cashier-product-grid {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
-  gap: 10px !important;
+  grid-auto-rows: max-content;
+}
+
+/* Tab kategori tetap 2 baris walau ada tab tambahan (★ TERLARIS). */
+.cashier-category-tabs {
+  grid-template-columns: repeat(var(--tab-cols, 6), minmax(0, 1fr));
 }
 
 .product-card.photo-tile {
-  min-height: 0 !important;
   justify-content: flex-start !important;
   gap: 6px !important;
   padding: 8px !important;
@@ -300,10 +310,6 @@
 
 /* ---------- Smartphone ---------- */
 @media (max-width: 768px) {
-  .cashier-product-grid {
-    grid-template-columns: 1fr 1fr !important;
-  }
-
   .product-card.photo-tile {
     padding: 7px !important;
   }
@@ -318,5 +324,25 @@
 
   .payment-check-list {
     max-height: 150px;
+  }
+}
+
+/* =========================
+   Stok: "Ringkasan Stok per Produk" kebagian tinggi yang cukup
+   (sebelumnya kejepit jadi cuma judul tabel).
+========================= */
+@media (min-width: 921px) {
+  .page-card:has(.inventory-table-wrap) > div {
+    overflow-y: auto;
+  }
+
+  .page-card:has(.inventory-table-wrap) .inventory-section {
+    flex: 1 0 auto !important;
+    max-height: none !important;
+  }
+
+  .page-card:has(.inventory-table-wrap) .inventory-section .inventory-table-wrap {
+    flex: 0 0 auto;
+    height: clamp(260px, 42vh, 520px);
   }
 }

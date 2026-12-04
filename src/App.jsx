@@ -2738,7 +2738,7 @@ function CashierPage({
   onAddTransaction,
 }) {
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState(BEST_SELLER_CATEGORY);
+  const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [cart, setCart] = useState([]);
   const [returData, setReturData] = useState({ 
   transactionId: null, 
@@ -2821,11 +2821,12 @@ const [isScanOpen, setIsScanOpen] = useState(false);
     .filter(Boolean);
 
   return [
-    ...(bestSellerIds.length > 0 ? [BEST_SELLER_CATEGORY] : []),
     "Semua",
     ...Array.from(new Set(uniqueCategories)).sort((a, b) =>
       a.localeCompare(b, "id-ID")
     ),
+    // Tab Terlaris ditaruh paling akhir supaya posisi tab lama tidak bergeser.
+    ...(bestSellerIds.length > 0 ? [BEST_SELLER_CATEGORY] : []),
   ];
 }, [activeProducts, bestSellerIds]);
 
@@ -3366,7 +3367,10 @@ setIsPaymentOpen(false);
           />
         ) : null}
 
-        <div className="cashier-category-tabs">
+        <div
+          className="cashier-category-tabs"
+          style={{ "--tab-cols": Math.max(6, Math.ceil(categories.length / 2)) }}
+        >
           {categories.map((category) => (
             <button
               key={category}
@@ -3411,7 +3415,7 @@ setIsPaymentOpen(false);
   type="button"
   className={[
     "product-card",
-    "photo-tile",
+    product.imageUrl ? "photo-tile" : "",
     productVariantsForCashier.length > 0 ? "has-variants" : "no-variants",
     isCashierOpen === false ? "is-cashier-closed" : "",
     displayStock <= 0 ? "is-out-of-stock" : "",
@@ -3421,7 +3425,9 @@ setIsPaymentOpen(false);
   disabled={isCashierOpen === false || displayStock <= 0}
   onClick={() => handleProductClick(product)}
 >
-                <ProductPhoto product={product} size="tile" />
+                {product.imageUrl ? (
+                  <ProductPhoto product={product} size="tile" />
+                ) : null}
 
                 {product.shortLabel ? (
                   <em className="product-short-label">
