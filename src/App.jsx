@@ -26,7 +26,15 @@ import {
   createCashierClosingInSupabase,
   fetchCashierClosingsFromSupabase,
   latestUpdatedAt,
+  uploadProductImageToSupabase,
+  deleteProductImageFromSupabase,
+  areProductPhotosAvailable,
 } from "./services/supabaseDataService";
+import {
+  compressProductImage,
+  productFallbackColor,
+  productInitials,
+} from "./lib/productImage";
 import { supabase } from "./lib/supabaseClient";
 import {
   printThermalReceiptQz,
@@ -47,6 +55,7 @@ const SYNC_FOCUS_MIN_GAP_MS = 5 * 60 * 1000; // saat tab dibuka lagi, sinkron ha
 const SYNC_OVERLAP_MS = 60 * 1000; // ambil ulang 1 menit terakhir supaya tidak ada yang terlewat
 const INITIAL_TRANSACTION_DAYS = 35; // muat awal: transaksi 35 hari terakhir
 const SYNC_EPOCH = "1970-01-01T00:00:00.000Z";
+const BEST_SELLER_CATEGORY = "__terlaris__";
 
 function currentSupabaseProjectKey() {
   return (import.meta.env.VITE_SUPABASE_URL || "").trim().replace(/\/$/, "");
@@ -393,7 +402,72 @@ function mapSupabaseProduct(product) {
     cost: Number(product.cost || 0),
     unit: product.unit,
     active: product.active,
+    // Kolom foto hanya ikut kalau ada di data (sebelum migrasi foto, kolomnya belum ada).
+    ...("image_url" in product ? { imageUrl: product.image_url || null } : {}),
+    ...("short_label" in product ? { shortLabel: product.short_label || "" } : {}),
   };
+}
+
+// Foto produk kecil (lazy). Kalau belum ada foto / gagal dimuat: kotak warna + inisial.
+function ProductPhoto({ product, className = "", size = "tile" }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+  const imageUrl = product?.imageUrl || null;
+  const showImage = imageUrl && failedUrl !== imageUrl;
+  const classes = ["product-photo", "product-photo-" + size, className]
+    .filter(Boolean)
+    .join(" ");
+
+  if (showImage) {
+    return (
+      <span className={classes}>
+        <img
+          src={imageUrl}
+          alt={product?.name || "Foto produk"}
+          loading="lazy"
+          decoding="async"
+          draggable="false"
+          onError={() => setFailedUrl(imageUrl)}
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={classes + " product-photo-fallback"}
+      style={{ backgroundColor: productFallbackColor(product?.name) }}
+      aria-hidden="true"
+    >
+      {productInitials(product?.name)}
+    </span>
+  );
+}
+
+// 20 produk paling sering terjual, dihitung dari transaksi yang sudah ada di HP/laptop.
+function getBestSellerProductIds(transactions, limit = 20) {
+  const counts = new Map();
+
+  (transactions || []).forEach((transaction) => {
+    if (!transaction || transaction.status === "cancelled") {
+      return;
+    }
+
+    (transaction.items || []).forEach((item) => {
+      const productId = item.productId ?? item.id;
+
+      if (productId === null || productId === undefined) {
+        return;
+      }
+
+      const key = String(productId);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+  });
+
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([productId]) => productId);
 }
 
 function mapSupabaseProductVariant(variant) {
@@ -2647,7 +2721,7 @@ function CashierPage({
   onAddTransaction,
 }) {
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Semua");
+  const [selectedCategory, setSelectedCategory] = useState(BEST_SELLER_CATEGORY);
   const [cart, setCart] = useState([]);
   const [returData, setReturData] = useState({ 
   transactionId: null, 
@@ -2711,33 +2785,68 @@ const [variantPickerProduct, setVariantPickerProduct] = useState(null);
   return result;
 }, [productVariants]);
 
+  // Produk terlaris (dari transaksi yang tersimpan di perangkat ini).
+  const bestSellerIds = useMemo(
+    () => getBestSellerProductIds(transactions, 20),
+    [transactions]
+  );
+
+  const productById = useMemo(() => {
+    const result = new Map();
+    products.forEach((product) => result.set(String(product.id), product));
+    return result;
+  }, [products]);
+
   const categories = useMemo(() => {
   const uniqueCategories = activeProducts
     .map((product) => product.category)
     .filter(Boolean);
 
   return [
+    ...(bestSellerIds.length > 0 ? [BEST_SELLER_CATEGORY] : []),
     "Semua",
     ...Array.from(new Set(uniqueCategories)).sort((a, b) =>
       a.localeCompare(b, "id-ID")
     ),
   ];
-}, [activeProducts]);
+}, [activeProducts, bestSellerIds]);
+
+  // Kalau belum ada data terlaris, tab "Terlaris" otomatis jadi "Semua".
+  const effectiveCategory =
+    selectedCategory === BEST_SELLER_CATEGORY && bestSellerIds.length === 0
+      ? "Semua"
+      : selectedCategory;
 
   const filteredProducts = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
+    const matchSearch = (product) =>
+      String(product.name || "").toLowerCase().includes(keyword) ||
+      String(product.category || "").toLowerCase().includes(keyword) ||
+      String(product.shortLabel || "").toLowerCase().includes(keyword);
+
+    if (effectiveCategory === BEST_SELLER_CATEGORY) {
+      // Saat mencari, cari di semua produk supaya tidak ada yang "hilang".
+      if (keyword) {
+        return activeProducts.filter(matchSearch);
+      }
+
+      const activeById = new Map(
+        activeProducts.map((product) => [String(product.id), product])
+      );
+
+      return bestSellerIds
+        .map((productId) => activeById.get(productId))
+        .filter(Boolean);
+    }
+
     return activeProducts.filter((product) => {
       const matchCategory =
-        selectedCategory === "Semua" || product.category === selectedCategory;
+        effectiveCategory === "Semua" || product.category === effectiveCategory;
 
-      const matchSearch =
-        product.name.toLowerCase().includes(keyword) ||
-        product.category.toLowerCase().includes(keyword);
-
-      return matchCategory && matchSearch;
+      return matchCategory && matchSearch(product);
     });
-  }, [activeProducts, search, selectedCategory]);
+  }, [activeProducts, search, effectiveCategory, bestSellerIds]);
 
   const cartSubtotal = useMemo(() => {
     return cart.reduce((total, item) => total + item.price * item.qty, 0);
@@ -3185,10 +3294,17 @@ setIsPaymentOpen(false);
             <button
               key={category}
               type="button"
-              className={selectedCategory === category ? "active" : ""}
+              className={[
+                effectiveCategory === category ? "active" : "",
+                category === BEST_SELLER_CATEGORY ? "best-seller-tab" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               onClick={() => setSelectedCategory(category)}
             >
-              {String(category || "").toUpperCase()}
+              {category === BEST_SELLER_CATEGORY
+                ? "★ TERLARIS"
+                : String(category || "").toUpperCase()}
             </button>
           ))}
         </div>
@@ -3218,6 +3334,7 @@ setIsPaymentOpen(false);
   type="button"
   className={[
     "product-card",
+    "photo-tile",
     productVariantsForCashier.length > 0 ? "has-variants" : "no-variants",
     isCashierOpen === false ? "is-cashier-closed" : "",
     displayStock <= 0 ? "is-out-of-stock" : "",
@@ -3227,6 +3344,14 @@ setIsPaymentOpen(false);
   disabled={isCashierOpen === false || displayStock <= 0}
   onClick={() => handleProductClick(product)}
 >
+                <ProductPhoto product={product} size="tile" />
+
+                {product.shortLabel ? (
+                  <em className="product-short-label">
+                    {String(product.shortLabel).toUpperCase()}
+                  </em>
+                ) : null}
+
                 <div className="product-card-content">
                   <strong>{String(product.name || "").toUpperCase()}</strong>
                 </div>
@@ -3272,10 +3397,21 @@ setIsPaymentOpen(false);
           {cart.length === 0 ? (
             <div className="empty-cart">Keranjang masih kosong</div>
           ) : (
-            cart.map((item) => (
+            cart.map((item) => {
+              const cartProduct =
+                productById.get(String(item.productId ?? item.id)) || item;
+
+              return (
               <div key={item.cartItemId} className="cart-item">
-                <div className="cart-item-main">
-                  <div>
+                <div className="cart-item-main has-thumb">
+                  <ProductPhoto product={cartProduct} size="thumb" />
+
+                  <div className="cart-item-text">
+                    {cartProduct.shortLabel ? (
+                      <em className="cart-short-label">
+                        {String(cartProduct.shortLabel).toUpperCase()}
+                      </em>
+                    ) : null}
                     <h4>{String(item.name || "").toUpperCase()}</h4>
                     <p>
                       {formatRupiah(item.price)} /{" "}
@@ -3310,7 +3446,8 @@ setIsPaymentOpen(false);
                   </button>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -3434,6 +3571,31 @@ setIsPaymentOpen(false);
             >
               ×
             </button>
+          </div>
+
+          <div className="payment-check-items">
+            <span className="payment-check-title">Cek barang sebelum bayar</span>
+            <div className="payment-check-list">
+              {cart.map((item) => {
+                const cartProduct =
+                  productById.get(String(item.productId ?? item.id)) || item;
+
+                return (
+                  <div key={item.cartItemId} className="payment-check-item">
+                    <ProductPhoto product={cartProduct} size="thumb" />
+                    <div>
+                      {cartProduct.shortLabel ? (
+                        <em className="cart-short-label">
+                          {String(cartProduct.shortLabel).toUpperCase()}
+                        </em>
+                      ) : null}
+                      <strong>{String(item.name || "").toUpperCase()}</strong>
+                    </div>
+                    <span>×{item.qty}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div className="payment-total-box">
@@ -4094,6 +4256,134 @@ function ProductsPage({
   const [variantQtyMultiplier, setVariantQtyMultiplier] = useState("");
   const [variantPrice, setVariantPrice] = useState("");
 const [productSearch, setProductSearch] = useState("");
+  const [photoProduct, setPhotoProduct] = useState(null);
+  const [photoDraft, setPhotoDraft] = useState(null); // { blob, extension, previewUrl, size }
+  const [photoRemoved, setPhotoRemoved] = useState(false);
+  const [photoLabel, setPhotoLabel] = useState("");
+  const [isPhotoBusy, setIsPhotoBusy] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (photoDraft?.previewUrl) {
+        URL.revokeObjectURL(photoDraft.previewUrl);
+      }
+    };
+  }, [photoDraft]);
+
+  function openPhotoModal(product) {
+    setPhotoProduct(product);
+    setPhotoDraft(null);
+    setPhotoRemoved(false);
+    setPhotoLabel(product.shortLabel || "");
+    setPhotoMessage("");
+  }
+
+  function closePhotoModal() {
+    if (isPhotoBusy) {
+      return;
+    }
+
+    setPhotoProduct(null);
+    setPhotoDraft(null);
+    setPhotoRemoved(false);
+    setPhotoLabel("");
+    setPhotoMessage("");
+  }
+
+  async function handlePhotoFileChange(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+
+    if (!file) {
+      return;
+    }
+
+    setIsPhotoBusy(true);
+    setPhotoMessage("Mengecilkan foto...");
+
+    try {
+      const result = await compressProductImage(file);
+      setPhotoDraft({
+        blob: result.blob,
+        extension: result.extension,
+        previewUrl: URL.createObjectURL(result.blob),
+        size: result.blob.size,
+      });
+      setPhotoRemoved(false);
+      setPhotoMessage(
+        "Foto siap (" + Math.max(1, Math.round(result.blob.size / 1024)) + " KB). Tekan Simpan."
+      );
+    } catch (error) {
+      console.error(error);
+      setPhotoMessage(error.message || "Foto gagal diproses.");
+    } finally {
+      setIsPhotoBusy(false);
+    }
+  }
+
+  async function savePhotoChanges() {
+    if (!photoProduct) {
+      return;
+    }
+
+    const oldImageUrl = photoProduct.imageUrl || null;
+    const needsUpload = Boolean(photoDraft);
+    const needsRemove = !needsUpload && photoRemoved && Boolean(oldImageUrl);
+
+    if ((needsUpload || needsRemove) && navigator.onLine === false) {
+      setPhotoMessage("Sedang offline. Foto hanya bisa disimpan saat ada internet.");
+      return;
+    }
+
+    if ((needsUpload || needsRemove) && !areProductPhotosAvailable()) {
+      setPhotoMessage(
+        "Database belum siap untuk foto. Jalankan migrasi foto produk dulu (lihat SETUP.md)."
+      );
+      return;
+    }
+
+    setIsPhotoBusy(true);
+    setPhotoMessage(needsUpload ? "Mengupload foto..." : "Menyimpan...");
+
+    try {
+      let nextImageUrl = oldImageUrl;
+
+      if (needsUpload) {
+        nextImageUrl = await uploadProductImageToSupabase(
+          photoProduct.id,
+          photoDraft.blob,
+          photoDraft.extension
+        );
+      } else if (needsRemove) {
+        nextImageUrl = null;
+      }
+
+      await onUpdateProduct({
+        ...photoProduct,
+        imageUrl: nextImageUrl,
+        shortLabel: photoLabel.trim().slice(0, 12),
+      });
+
+      // Hapus file lama (kalau diganti/dihapus). Gagal hapus tidak masalah.
+      if (oldImageUrl && oldImageUrl !== nextImageUrl) {
+        deleteProductImageFromSupabase(oldImageUrl).catch((error) =>
+          console.warn("Foto lama gagal dihapus:", error)
+        );
+      }
+
+      setIsPhotoBusy(false);
+      setPhotoProduct(null);
+      setPhotoDraft(null);
+      setPhotoRemoved(false);
+      setPhotoLabel("");
+      setPhotoMessage("");
+    } catch (error) {
+      console.error(error);
+      setIsPhotoBusy(false);
+      setPhotoMessage("Gagal menyimpan foto: " + (error.message || "coba lagi."));
+    }
+  }
 
 const sortedProducts = [...products].sort((a, b) =>
   String(a.name || "").localeCompare(String(b.name || ""), "id-ID", {
@@ -4361,7 +4651,17 @@ function submitVariantForm(event) {
   return (
     <tr key={product.id} className={product.active ? "" : "inactive-product-row"}>
                 <td>
-                  <strong>{product.name}</strong>
+                  <div className="product-name-with-photo">
+                    <ProductPhoto product={product} size="thumb" />
+                    <div>
+                      <strong>{product.name}</strong>
+                      {product.shortLabel ? (
+                        <em className="cart-short-label">
+                          {String(product.shortLabel).toUpperCase()}
+                        </em>
+                      ) : null}
+                    </div>
+                  </div>
                 </td>
                 <td>{product.category}</td>
                 <td>{formatRupiah(product.price)}</td>
@@ -4392,6 +4692,14 @@ function submitVariantForm(event) {
       onClick={() => openVariantModal(product)}
     >
       Varian
+    </button>
+
+    <button
+      type="button"
+      className="small-photo-button"
+      onClick={() => openPhotoModal(product)}
+    >
+      {product.imageUrl ? "Ganti Foto" : "Foto"}
     </button>
 
     {product.active ? (
@@ -4431,6 +4739,126 @@ function submitVariantForm(event) {
   </div>
 ) : null}
       </div>
+
+      {photoProduct ? (
+        <div className="modal-backdrop" onClick={closePhotoModal}>
+          <div
+            className="product-modal product-photo-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h3>Foto & Label Produk</h3>
+                <p>{photoProduct.name}</p>
+              </div>
+
+              <button
+                type="button"
+                className="modal-close"
+                onClick={closePhotoModal}
+                disabled={isPhotoBusy}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="product-photo-editor">
+              <div className="product-photo-preview">
+                {photoDraft ? (
+                  <span className="product-photo product-photo-large">
+                    <img src={photoDraft.previewUrl} alt="Pratinjau foto baru" />
+                  </span>
+                ) : (
+                  <ProductPhoto
+                    product={
+                      photoRemoved ? { ...photoProduct, imageUrl: null } : photoProduct
+                    }
+                    size="large"
+                  />
+                )}
+
+                {photoLabel.trim() ? (
+                  <em className="product-short-label preview">
+                    {photoLabel.trim().toUpperCase()}
+                  </em>
+                ) : null}
+              </div>
+
+              <p className="product-photo-help">
+                Foto bagian depan kemasan, dari dekat, dengan cahaya terang.
+                Foto otomatis dikecilkan supaya hemat kuota. Bapak/Ibu kasir akan
+                melihat foto ini di tombol produk.
+              </p>
+
+              <div className="product-photo-actions">
+                <label className={isPhotoBusy ? "photo-pick-button disabled" : "photo-pick-button"}>
+                  {photoProduct.imageUrl || photoDraft ? "Ambil / Pilih Foto Lain" : "Ambil / Pilih Foto"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhotoFileChange}
+                    disabled={isPhotoBusy}
+                  />
+                </label>
+
+                {(photoProduct.imageUrl && !photoRemoved) || photoDraft ? (
+                  <button
+                    type="button"
+                    className="small-danger-button"
+                    disabled={isPhotoBusy}
+                    onClick={() => {
+                      setPhotoDraft(null);
+                      setPhotoRemoved(true);
+                      setPhotoMessage("Foto akan dihapus setelah Simpan.");
+                    }}
+                  >
+                    Hapus Foto
+                  </button>
+                ) : null}
+              </div>
+
+              <label className="product-photo-label-input">
+                Label besar (opsional)
+                <input
+                  type="text"
+                  maxLength={12}
+                  value={photoLabel}
+                  onChange={(event) => setPhotoLabel(event.target.value)}
+                  placeholder="Contoh: PENDEK, LONG, 8cm, 10cm"
+                />
+                <small>
+                  Tulisan tebal di tombol kasir untuk membedakan produk yang mirip.
+                  Maks 12 huruf.
+                </small>
+              </label>
+
+              {photoMessage ? (
+                <div className="product-photo-message">{photoMessage}</div>
+              ) : null}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={closePhotoModal}
+                  disabled={isPhotoBusy}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="primary-action-button"
+                  onClick={savePhotoChanges}
+                  disabled={isPhotoBusy}
+                >
+                  {isPhotoBusy ? "Menyimpan..." : "Simpan"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {isProductFormOpen ? (
         <div className="modal-backdrop">

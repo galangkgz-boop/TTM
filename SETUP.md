@@ -189,6 +189,47 @@ disimpan dan akan dicoba dikirim ke database baru.
 
 ---
 
+## Foto produk (tombol bergambar)
+
+Supaya Bapak/Ibu tidak salah pilih produk yang namanya mirip, tombol produk di
+halaman **Kasir** sekarang bisa menampilkan **foto kemasan** dan **label besar**
+(misalnya `PENDEK`, `LONG`, `8cm`, `10cm`). Ada juga tab **★ TERLARIS** berisi
+20 produk yang paling sering terjual, dan keranjang/pembayaran ikut menampilkan
+foto kecil supaya salah pilih kelihatan sebelum bayar.
+
+### Wajib sekali saja: jalankan migrasi database
+
+Sebelum versi ini dipakai (sebelum branch `tombol-bergambar` digabung ke `main`):
+
+1. Buka Supabase → project **TTM POS V2** (ref `lqnzwpvjyagsirdjjudm`) → **SQL Editor** → **New query**.
+2. Salin seluruh isi file `supabase/migrations/20261205000000_foto_produk.sql`, tempel, lalu klik **Run**.
+   Kalau muncul peringatan "Potential issues detected", pilih jalankan (aman: tidak ada data yang dihapus).
+3. Harus muncul **Success**. File ini aman dijalankan berkali-kali.
+
+Migrasi ini menambah kolom `image_url` dan `short_label` di tabel produk dan
+membuat tempat simpan foto `product-images` (siapa saja bisa melihat foto,
+tapi hanya **Admin** yang boleh upload/ganti/hapus).
+
+> Kalau aplikasi versi baru terlanjur terpasang sebelum migrasi dijalankan,
+> kasir tetap jalan normal — hanya foto/label yang belum bisa disimpan.
+
+### Cara Admin menambah foto
+
+1. Login sebagai **Admin** → menu **Produk**.
+2. Di baris produk, tekan tombol **Foto** (atau **Ganti Foto**).
+3. Tekan **Ambil / Pilih Foto** → di HP kamera langsung terbuka. Foto bagian
+   depan kemasan dari dekat dengan cahaya terang.
+4. Isi **Label besar** kalau produk ini mirip produk lain (maks 12 huruf),
+   misalnya `PENDEK` dan `LONG`, atau `8cm` dan `10cm`.
+5. Tekan **Simpan**. Foto otomatis dikecilkan (±20–40 KB) supaya hemat kuota.
+
+Foto disimpan sekali di browser HP/laptop kasir (cache), jadi tidak di-download
+ulang setiap sinkron. Ganti foto = nama file baru, jadi semua kasir otomatis
+melihat foto terbaru pada sinkron berikutnya (paling lama ±5 menit).
+Produk yang belum punya foto tampil sebagai kotak warna dengan inisial.
+
+Butuh internet saat menyimpan foto (kasir tetap bisa jualan saat offline).
+
 ## Mengembalikan data lama (opsional)
 
 Project lama sudah tidak bisa dihidupkan, tetapi menurut Supabase **datanya masih bisa
