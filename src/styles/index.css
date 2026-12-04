@@ -34,3 +34,5 @@
 @import "./components/product-photos.css";
 /* --- Scan kamera --- */
 @import "./components/scan-camera.css";
+/* --- Rapikan UI HP & tablet (paling akhir) --- */
+@import "./responsive-rapi.css";

@@ -2762,6 +2762,8 @@ const [dueDate, setDueDate] = useState("");
 const [completedTransaction, setCompletedTransaction] = useState(null);
 const [variantPickerProduct, setVariantPickerProduct] = useState(null);
 const [isScanOpen, setIsScanOpen] = useState(false);
+// HP: keranjang tampil sebagai lembar bawah (hanya tampilan)
+const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
   const activeProducts = useMemo(() => {
   return products
@@ -3314,8 +3316,18 @@ setDueDate("");
 setIsPaymentOpen(false);
 }
 
+  const cartQtyTotal = cart.reduce(
+    (total, item) => total + Number(item.qty || 0),
+    0
+  );
+
   return (
-  <div className="cashier-page">
+  <div
+    className={
+      "cashier-page" +
+      (isMobileCartOpen && cart.length > 0 ? " mobile-cart-open" : "")
+    }
+  >
     {!cashierSession.isOpen ? (
       <div className="cashier-closed-alert">
         <div>
@@ -3458,12 +3470,27 @@ setIsPaymentOpen(false);
         </div>
       </section>
 
+      <button
+        type="button"
+        className="mobile-cart-backdrop"
+        aria-label="Tutup keranjang"
+        onClick={() => setIsMobileCartOpen(false)}
+      />
+
       <aside className="cashier-cart-panel">
         <div className="cart-header">
           <div>
             <h3>Keranjang</h3>
             <p>{cart.length} jenis produk</p>
           </div>
+
+          <button
+            type="button"
+            className="mobile-cart-close"
+            onClick={() => setIsMobileCartOpen(false)}
+          >
+            Tutup
+          </button>
 
           {cart.length > 0 ? (
             <button
@@ -3574,6 +3601,34 @@ setIsPaymentOpen(false);
           </button>
         </div>
       </aside>
+    </div>
+
+    <div className={"mobile-cart-bar" + (cart.length === 0 ? " is-empty" : "")}>
+      <button
+        type="button"
+        className="mobile-cart-bar-info"
+        onClick={() => setIsMobileCartOpen(true)}
+        disabled={cart.length === 0}
+      >
+        <span>
+          {cart.length === 0
+            ? "Keranjang kosong"
+            : "Keranjang • " + cartQtyTotal + " barang"}
+        </span>
+        <strong>{formatRupiah(cartTotal)}</strong>
+      </button>
+
+      <button
+        type="button"
+        className="mobile-cart-bar-pay"
+        onClick={() => {
+          setIsMobileCartOpen(false);
+          openPaymentModal();
+        }}
+        disabled={isCashierOpen === false || cart.length === 0 || isDiscountTooLarge}
+      >
+        Bayar
+      </button>
     </div>
 
     {variantPickerProduct ? (() => {
