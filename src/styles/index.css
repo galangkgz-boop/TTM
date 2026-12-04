@@ -32,3 +32,5 @@
 
 /* --- Foto produk (tombol bergambar) --- */
 @import "./components/product-photos.css";
+/* --- Scan kamera --- */
+@import "./components/scan-camera.css";

@@ -722,3 +722,115 @@ export async function fetchCashierClosingsFromSupabase(since = null) {
       .order("id", { ascending: false })
   );
 }
+// ---------------------------------------------------------------------------
+// Scan kamera: foto latih (tabel product_scan_refs)
+// Sinkron bertahap pakai updated_at. Kalau migrasi scan kamera belum dijalankan
+// (tabel belum ada), fungsi ini mengembalikan [] supaya kasir tetap jalan.
+// ---------------------------------------------------------------------------
+const SCAN_REF_COLUMNS = "id,product_id,model,embedding,image_url,active,updated_at";
+let scanRefsTableAvailable = true;
+
+function isMissingTableError(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    code === "PGRST204" ||
+    /product_scan_refs/i.test(message)
+  );
+}
+
+export function areScanRefsAvailable() {
+  return scanRefsTableAvailable;
+}
+
+export async function fetchScanRefsFromSupabase(since = null) {
+  try {
+    const rows = await fetchAllPages(() =>
+      applySince(supabase.from("product_scan_refs").select(SCAN_REF_COLUMNS), since).order(
+        "id",
+        { ascending: true }
+      )
+    );
+    scanRefsTableAvailable = true;
+    return rows;
+  } catch (error) {
+    if (isMissingTableError(error)) {
+      scanRefsTableAvailable = false;
+      console.warn("Tabel product_scan_refs belum ada. Jalankan migrasi scan kamera.");
+      return [];
+    }
+
+    throw error;
+  }
+}
+
+export async function uploadScanThumbToSupabase(productId, blob, extension = "webp") {
+  const path =
+    "scan/" +
+    String(productId) +
+    "/" +
+    String(Date.now()) +
+    "-" +
+    Math.random().toString(36).slice(2, 7) +
+    "." +
+    extension;
+
+  const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).upload(path, blob, {
+    cacheControl: "31536000",
+    contentType: blob.type || (extension === "jpg" ? "image/jpeg" : "image/webp"),
+    upsert: false,
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  const { data } = supabase.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function createScanRefsInSupabase(rows) {
+  if (!rows || rows.length === 0) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("product_scan_refs")
+    .insert(
+      rows.map((row) => ({
+        product_id: row.productId,
+        model: row.model,
+        embedding: row.embedding,
+        image_url: row.imageUrl || null,
+        active: true,
+      }))
+    )
+    .select(SCAN_REF_COLUMNS);
+
+  if (error) {
+    throw error;
+  }
+
+  return data || [];
+}
+
+// Hapus = tandai active=false (supaya HP/laptop lain ikut tahu lewat sinkron bertahap).
+export async function deactivateScanRefsInSupabase(ids) {
+  if (!ids || ids.length === 0) {
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("product_scan_refs")
+    .update({ active: false })
+    .in("id", ids)
+    .select(SCAN_REF_COLUMNS);
+
+  if (error) {
+    throw error;
+  }
+
+  return data || [];
+}

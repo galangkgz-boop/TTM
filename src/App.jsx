@@ -37,6 +37,16 @@ import {
 } from "./lib/productImage";
 import { supabase } from "./lib/supabaseClient";
 import {
+  ScanCameraPanel,
+  ScanSettingsFields,
+  TrainCameraModal,
+} from "./components/ScanCamera";
+import { useScanRefs } from "./lib/scanSettings";
+import { syncScanRefs } from "./lib/scanRefsStore";
+import { SCAN_MODEL_ID } from "./lib/scanMatcher";
+
+const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
+import {
   printThermalReceiptQz,
   printTestReceiptQz,
 } from "./services/qzPrinterService";
@@ -1735,6 +1745,13 @@ async function loadAllDataFromSupabaseSilently({ force = false } = {}) {
 
     writeSyncState(nextState);
     setSupabaseStatus("connected");
+
+    // Foto latih scan kamera: hanya di perangkat yang pernah membuka Scan/Latih Kamera.
+    if (localStorage.getItem(SCAN_USED_STORAGE_KEY) === "1") {
+      syncScanRefs().catch((scanError) =>
+        console.warn("Sinkron foto latih scan gagal:", scanError)
+      );
+    }
   } catch (error) {
     console.error("Gagal auto load Supabase:", error);
     setSupabaseStatus("failed");
@@ -2744,6 +2761,7 @@ const [debtNote, setDebtNote] = useState("");
 const [dueDate, setDueDate] = useState("");
 const [completedTransaction, setCompletedTransaction] = useState(null);
 const [variantPickerProduct, setVariantPickerProduct] = useState(null);
+const [isScanOpen, setIsScanOpen] = useState(false);
 
   const activeProducts = useMemo(() => {
   return products
@@ -2961,6 +2979,47 @@ function formatVariantShortLabel(variant) {
     .replace(/(\d+)\s*pcs/gi, "$1 pc")
     .replace(/(\d+)\s*pc/gi, "$1 PCS")
     .toUpperCase();
+}
+
+// Dipanggil mode Scan Kamera. Mengembalikan hasil (tanpa alert, supaya tangan bebas).
+function addFromScan(scannedProduct) {
+  if (isCashierOpen === false) {
+    return { ok: false, message: "Kasir belum dibuka. Buka kasir dari Dashboard dulu." };
+  }
+
+  const product = activeProducts.find(
+    (item) => String(item.id) === String(scannedProduct.id)
+  );
+
+  if (!product) {
+    return { ok: false, message: "Produk ini tidak aktif." };
+  }
+
+  const productVariantsForCashier = activeVariantsByProductId[product.id] || [];
+
+  if (productVariantsForCashier.length > 0) {
+    setVariantPickerProduct(product);
+    return { ok: true, variant: true };
+  }
+
+  const reservedQty = cart
+    .filter((item) => item.productId === product.id)
+    .reduce(
+      (total, item) => total + Number(item.qty || 0) * Number(item.qtyMultiplier || 1),
+      0
+    );
+
+  if (Number(product.stock || 0) - reservedQty < 1) {
+    return { ok: false, message: "Stok " + product.name + " habis." };
+  }
+
+  addToCart(product, null);
+  return { ok: true, cartItemId: String(product.id) + "-default" };
+}
+
+function openScan() {
+  localStorage.setItem(SCAN_USED_STORAGE_KEY, "1");
+  setIsScanOpen(true);
 }
 
 function handleProductClick(product) {
@@ -3280,14 +3339,32 @@ setIsPaymentOpen(false);
 
     <div className="cashier-workspace">
       <section className="cashier-products-panel">
-        <div className="cashier-search-row">
+        <div className="cashier-search-row has-scan-button">
           <input
             type="text"
             value={search}
             placeholder="Cari produk..."
             onChange={(event) => setSearch(event.target.value)}
           />
+          <button
+            type="button"
+            className={"scan-open-button" + (isScanOpen ? " active" : "")}
+            onClick={() => (isScanOpen ? setIsScanOpen(false) : openScan())}
+          >
+            {isScanOpen ? "Tutup Scan" : "Scan Kamera"}
+          </button>
         </div>
+
+        {isScanOpen ? (
+          <ScanCameraPanel
+            products={activeProducts}
+            onAddProduct={addFromScan}
+            onUndo={decreaseQty}
+            onClose={() => setIsScanOpen(false)}
+            paused={isPaymentOpen || Boolean(variantPickerProduct)}
+            renderPhoto={(item) => <ProductPhoto product={item} size="thumb" />}
+          />
+        ) : null}
 
         <div className="cashier-category-tabs">
           {categories.map((category) => (
@@ -4257,6 +4334,18 @@ function ProductsPage({
   const [variantPrice, setVariantPrice] = useState("");
 const [productSearch, setProductSearch] = useState("");
   const [photoProduct, setPhotoProduct] = useState(null);
+  const [trainProduct, setTrainProduct] = useState(null);
+  const scanRefsState = useScanRefs();
+  const scanRefCountByProduct = useMemo(() => {
+    const counts = {};
+    scanRefsState.rows.forEach((row) => {
+      if (row.model === SCAN_MODEL_ID) {
+        const key = String(row.product_id);
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [scanRefsState.rows]);
   const [photoDraft, setPhotoDraft] = useState(null); // { blob, extension, previewUrl, size }
   const [photoRemoved, setPhotoRemoved] = useState(false);
   const [photoLabel, setPhotoLabel] = useState("");
@@ -4702,6 +4791,20 @@ function submitVariantForm(event) {
       {product.imageUrl ? "Ganti Foto" : "Foto"}
     </button>
 
+    <button
+      type="button"
+      className="small-photo-button small-scan-button"
+      onClick={() => {
+        localStorage.setItem(SCAN_USED_STORAGE_KEY, "1");
+        setTrainProduct(product);
+      }}
+    >
+      Latih Kamera
+      {scanRefCountByProduct[String(product.id)]
+        ? " (" + scanRefCountByProduct[String(product.id)] + ")"
+        : ""}
+    </button>
+
     {product.active ? (
       <button
         type="button"
@@ -4739,6 +4842,15 @@ function submitVariantForm(event) {
   </div>
 ) : null}
       </div>
+
+      {trainProduct ? (
+        <TrainCameraModal
+          product={trainProduct}
+          products={products}
+          onClose={() => setTrainProduct(null)}
+          renderPhoto={(item) => <ProductPhoto product={item} size="thumb" />}
+        />
+      ) : null}
 
       {photoProduct ? (
         <div className="modal-backdrop" onClick={closePhotoModal}>
@@ -6888,6 +7000,16 @@ if (importConfirmation !== "IMPORT") {
           <p className="muted">
             Atur identitas toko dan preferensi dasar aplikasi POS.
           </p>
+        </div>
+      </div>
+
+      <div className="settings-form scan-settings-card">
+        <div className="settings-section">
+          <div className="section-title">
+            <h4>Scan Kamera</h4>
+            <p>Atur kepekaan scan produk pakai kamera (berlaku di laptop/HP ini).</p>
+          </div>
+          <ScanSettingsFields />
         </div>
       </div>
 
