@@ -1,3 +1,11 @@
+# TTM POS
+
+Kasir POS untuk toko Agen Sosis dan Es Kristal (React + Vite + Supabase).
+
+**Panduan pasang ulang & versi hemat kuota: baca [SETUP.md](SETUP.md).**
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
