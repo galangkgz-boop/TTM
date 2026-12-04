@@ -20,7 +20,8 @@ Panduan ini untuk memasang TTM POS di **project Supabase baru**, karena project 
   diunduh **sekali saja** per HP/laptop saat halaman **Riwayat** atau **Laporan** dibuka,
   lalu disimpan di browser.
 - Aplikasi hanya mengambil kolom yang benar-benar dipakai.
-- Ada **keep-alive** otomatis lewat GitHub supaya database tidak di-pause waktu toko libur.
+- Disiapkan **keep-alive** otomatis lewat GitHub (dipasang di Langkah 6) supaya database tidak
+  di-pause waktu toko libur.
 - Skema database (`supabase/schema.sql`) sekarang lengkap: termasuk tabel login (`profiles`),
   sesi kasir, kas masuk/keluar, dan rekap tutup kasir, yang dulu belum ada di file ini.
 - Keamanan lebih ketat: data toko hanya bisa dibaca/diubah oleh akun admin/kasir yang login.
@@ -106,12 +107,68 @@ lalu jalankan `npm install` dan `npm run dev`.
 
 ## Langkah 6 — Pasang keep-alive (supaya tidak di-pause lagi)
 
-1. Buka repo TTM di GitHub → **Settings** → **Secrets and variables** → **Actions**.
+File jadwal ini harus kamu tambahkan sendiri lewat GitHub, karena GitHub tidak mengizinkan
+aplikasi luar (termasuk Nova) membuat file di folder `.github/workflows`.
+
+**a. Tambahkan file workflow**
+
+1. Buka repo TTM di GitHub, pastikan sedang di branch yang dipakai aplikasi (mis. `main`
+   setelah perbaikan ini digabung).
+2. Klik **Add file** → **Create new file**.
+3. Di kolom nama file, ketik persis: `.github/workflows/keep-alive.yml`
+4. Salin semua isi di bawah ini ke kotak isi file, lalu klik **Commit changes**.
+
+```yaml
+# Keep-alive Supabase: mencegah project gratis di-pause saat toko libur.
+# Supabase mem-pause project Free kalau ±7 hari tidak ada aktivitas database.
+# Workflow ini memanggil fungsi kecil `keep_alive()` (cuma membalas "ok",
+# tidak membuka data apa pun) tiap 2 hari. Biaya kuota: hampir nol.
+#
+# Wajib isi 2 secret di GitHub: Settings > Secrets and variables > Actions
+#   SUPABASE_URL       -> contoh: https://abcdxyz.supabase.co
+#   SUPABASE_ANON_KEY  -> anon / publishable key dari Supabase (Project Settings > API)
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 2 */2 * *" # tiap 2 hari, ±09:17 WIB
+  workflow_dispatch: {} # bisa dijalankan manual dari tab Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping database Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Secret SUPABASE_URL / SUPABASE_ANON_KEY belum diisi."
+            exit 1
+          fi
+          status=$(curl -sS -o response.txt -w "%{http_code}" \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/keep_alive" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP $status: $(cat response.txt)"
+          test "$status" = "200"
+```
+
+**b. Isi dua secret**
+
+1. Di repo TTM: **Settings** → **Secrets and variables** → **Actions**.
 2. Klik **New repository secret**, buat dua secret:
    - Nama `SUPABASE_URL`, isi Project URL
    - Nama `SUPABASE_ANON_KEY`, isi anon public key
-3. Buka tab **Actions** → pilih **Supabase keep-alive** → **Run workflow** untuk mengetes.
-   Kalau centang hijau, berarti berhasil. Setelah itu dia jalan sendiri tiap 2 hari.
+
+**c. Tes**
+
+Buka tab **Actions** → pilih **Supabase keep-alive** → **Run workflow**. Kalau muncul
+centang hijau, berarti berhasil. Setelah itu dia jalan sendiri tiap 2 hari.
 
 > Catatan: GitHub mematikan jadwal otomatis kalau repo tidak ada perubahan selama 60 hari,
 > dan biasanya mengirim email peringatan dulu. Kalau dapat email itu, buka tab Actions dan
