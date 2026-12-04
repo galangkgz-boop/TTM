@@ -1,0 +1,332 @@
+/* =========================
+   Scan produk pakai kamera
+========================= */
+
+.cashier-search-row.has-scan-button {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.cashier-search-row.has-scan-button input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.scan-open-button {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 18px;
+  min-height: 46px;
+  font-weight: 900;
+  font-size: 15px;
+  color: #ffffff;
+  background: var(--ttm-primary, #2563eb);
+  cursor: pointer;
+}
+
+.scan-open-button.active {
+  background: #0f172a;
+}
+
+.scan-panel {
+  background: var(--ttm-surface, #ffffff);
+  border: 1px solid var(--ttm-border, #e2e8f0);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.scan-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.scan-panel-head strong {
+  font-size: 17px;
+}
+
+.scan-panel-meta {
+  color: var(--ttm-muted, #64748b);
+  font-size: 13px;
+  flex: 1 1 auto;
+}
+
+.scan-close,
+.scan-controls button,
+.scan-clear {
+  border: 1px solid var(--ttm-border-strong, #cbd5e1);
+  background: var(--ttm-surface, #ffffff);
+  color: var(--ttm-text, #0f172a);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.scan-controls button.primary {
+  background: var(--ttm-primary, #2563eb);
+  border-color: var(--ttm-primary, #2563eb);
+  color: #ffffff;
+}
+
+.scan-controls button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.scan-stage {
+  position: relative;
+  width: 100%;
+  height: min(46vh, 75vw);
+  background: #0f172a;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.scan-stage-train {
+  height: min(40vh, 75vw);
+}
+
+.scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.scan-target {
+  position: absolute;
+  border: 4px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+  pointer-events: none;
+  transition: border-color 0.15s ease;
+}
+
+.scan-target-hold {
+  border-color: #facc15;
+  border-style: solid;
+}
+
+.scan-target-ok {
+  border-color: #22c55e;
+  border-style: solid;
+  box-shadow: 0 0 0 9999px rgba(34, 197, 94, 0.25);
+}
+
+.scan-target-ragu {
+  border-color: #f97316;
+  border-style: solid;
+}
+
+.scan-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 8px;
+  background: #facc15;
+  transition: width 0.1s linear;
+}
+
+.scan-toast {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  background: #16a34a;
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 900;
+  font-size: 18px;
+}
+
+.scan-undo {
+  border: 2px solid #ffffff;
+  background: transparent;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 18px;
+  font-weight: 950;
+  cursor: pointer;
+}
+
+.scan-status {
+  margin: 8px 0 0;
+  font-weight: 700;
+  color: var(--ttm-text-soft, #334155);
+}
+
+.scan-status.is-error {
+  color: #dc2626;
+}
+
+.scan-status.is-warning {
+  color: #b45309;
+}
+
+.scan-ragu {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+}
+
+.scan-ragu > span {
+  display: block;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: #9a3412;
+}
+
+.scan-ragu-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scan-ragu-item {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  border: 2px solid #fb923c;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+}
+
+.scan-ragu-item .product-photo {
+  width: 64px;
+  height: 64px;
+}
+
+.scan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 10px;
+}
+
+.scan-controls label,
+.scan-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ttm-muted, #64748b);
+}
+
+.scan-controls select,
+.scan-settings select {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--ttm-border-strong, #cbd5e1);
+  padding: 0 8px;
+  max-width: 260px;
+}
+
+.scan-train-modal {
+  background: var(--ttm-surface, #ffffff);
+  border-radius: 18px;
+  padding: 16px;
+  width: min(760px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.scan-live {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ttm-muted, #64748b);
+}
+
+.scan-live .is-self {
+  color: #16a34a;
+  font-weight: 800;
+}
+
+.scan-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.scan-thumbs > span {
+  font-weight: 800;
+  font-size: 13px;
+  width: 100%;
+}
+
+.scan-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--ttm-border, #e2e8f0);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f1f5f9;
+  cursor: pointer;
+}
+
+.scan-thumb img,
+.scan-thumb .product-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-thumb i {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 50%;
+  background: rgba(220, 38, 38, 0.9);
+  color: #ffffff;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 12px;
+}
+
+.scan-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.scan-settings-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+}
+
+.scan-settings-card {
+  margin-bottom: 16px;
+}
+
+.small-scan-button {
+  white-space: nowrap;
+}

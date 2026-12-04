@@ -230,6 +230,62 @@ Produk yang belum punya foto tampil sebagai kotak warna dengan inisial.
 
 Butuh internet saat menyimpan foto (kasir tetap bisa jualan saat offline).
 
+## Scan pakai kamera (tanpa barcode)
+
+Barang tinggal diarahkan ke kamera, lalu otomatis masuk keranjang. Kamera mengenali
+**bentuk dan warna kemasan**, bukan barcode, jadi tetap jalan walau barcode ketutup es.
+Semua hitungan jalan di laptop sendiri: gratis, tanpa biaya per scan, dan tetap jalan
+walau internet putus (setelah pertama kali dibuka).
+
+### Sekali saja: pasang tabel di database
+
+1. Buka Supabase → project **TTM POS V2** → **SQL Editor** → **New query**.
+2. Salin seluruh isi file `supabase/migrations/20261206000000_scan_kamera.sql`, tempel, lalu **Run**.
+   Aman dijalankan berkali-kali dan tidak menghapus data.
+
+### Pasang kamera
+
+- Paling enak: webcam USB (misalnya kamera LG bekas live) dipasang di **stand/tiang yang diam**,
+  menghadap ke satu titik kecil di meja kasir. Titik itu kita sebut **area scan**.
+- Cahaya harus terang dan rata. Hindari lampu yang memantul langsung ke kemasan plastik.
+- Di halaman Kasir tekan **Scan Kamera**, lalu pilih kamera USB di pilihan **Kamera**.
+  Pilihan ini diingat. Kalau kameranya dicabut, aplikasi otomatis pakai kamera lain.
+- Kalau browser minta izin kamera, pilih **Izinkan**.
+
+### Latih tiap produk (Admin)
+
+1. Login **Admin** → **Produk** → tombol **Latih Kamera** di produk yang mau dilatih.
+2. Taruh barang di dalam **kotak putus-putus**. Pakai kamera dan posisi yang sama dengan saat jualan.
+3. Tekan **Ambil Beruntun (10)**, lalu putar barang pelan-pelan: depan, miring, belakang,
+   dekat, agak jauh. Ulangi sekali lagi untuk kemasan yang **berembun / ada kristal es**.
+4. Buang foto yang jelek (ketuk fotonya), lalu tekan **Simpan**. Saran: **10–15 foto per produk**.
+5. Mulai dari **20 produk terlaris** dulu. Produk yang belum dilatih tidak akan dikenali
+   (tetap bisa diketuk manual seperti biasa).
+
+Tips produk yang mirip (misal Kulit Pangsit 8cm vs 10cm, Sosis Salam Pendek vs Long):
+latih keduanya dengan foto yang banyak, termasuk sisi yang paling beda (ukuran, tulisan).
+Di layar Latih Kamera ada baris "Kamera sekarang mengira: …" untuk mengecek apakah sudah bisa dibedakan.
+
+### Cara pakai di kasir
+
+1. Tekan **Scan Kamera**. Kosongkan area scan 1–2 detik (aplikasi merekam "latar" meja kosong).
+2. Taruh / pegang barang di dalam kotak. Kotak jadi **kuning** = sedang mengenali,
+   **hijau + bunyi bip** = sudah masuk keranjang (+1).
+3. Salah? Tekan **BATAL** (muncul 3 detik).
+4. Barang yang sama tidak akan masuk dua kali selama masih di depan kamera.
+   Mau tambah 1 lagi? Angkat dulu dari kotak, lalu taruh lagi.
+5. Kalau kamera ragu (produk mirip), muncul 2–3 pilihan bergambar. Tinggal ketuk yang benar.
+6. Kalau cahaya / posisi kamera berubah, tekan **Rekam Ulang Latar**.
+
+Pengaturan → **Scan Kamera**: sensitivitas (Ketat / Normal / Longgar), ukuran kotak scan, dan bunyi bip.
+
+### Catatan kuota
+
+- File "mata" kamera (±8 MB) diambil dari aplikasi sendiri (Vercel), **bukan dari Supabase**,
+  sekali saja lalu disimpan di browser.
+- Tiap foto latih hanya ±1,4 KB data + foto kecil ±10 KB, diunduh sekali per perangkat
+  lalu hanya yang baru (bertahap). Saat scan tidak ada data yang dikirim ke internet.
+
 ## Mengembalikan data lama (opsional)
 
 Project lama sudah tidak bisa dihidupkan, tetapi menurut Supabase **datanya masih bisa
