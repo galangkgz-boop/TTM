@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import "./styles/index.css";
 import { formatRupiah } from "./lib/format";
@@ -25,6 +25,7 @@ import {
   createCashFlowInSupabase,
   createCashierClosingInSupabase,
   fetchCashierClosingsFromSupabase,
+  latestUpdatedAt,
 } from "./services/supabaseDataService";
 import { supabase } from "./lib/supabaseClient";
 import {
@@ -38,6 +39,129 @@ const PRODUCTS_STORAGE_KEY = "ttm_pos_products";
 const PRODUCT_VARIANTS_STORAGE_KEY = "ttm_pos_product_variants";
 const SETTINGS_STORAGE_KEY = "ttm_pos_settings";
 const CASHIER_CLOSINGS_STORAGE_KEY = "ttm_cashier_closings";
+const SYNC_STATE_STORAGE_KEY = "ttm_pos_sync_state";
+
+// Pengaturan sinkron hemat kuota
+const SYNC_POLL_INTERVAL_MS = 5 * 60 * 1000; // cek data baru paling sering 5 menit sekali
+const SYNC_FOCUS_MIN_GAP_MS = 5 * 60 * 1000; // saat tab dibuka lagi, sinkron hanya kalau sudah >5 menit
+const SYNC_OVERLAP_MS = 60 * 1000; // ambil ulang 1 menit terakhir supaya tidak ada yang terlewat
+const INITIAL_TRANSACTION_DAYS = 35; // muat awal: transaksi 35 hari terakhir
+const SYNC_EPOCH = "1970-01-01T00:00:00.000Z";
+
+function currentSupabaseProjectKey() {
+  return (import.meta.env.VITE_SUPABASE_URL || "").trim().replace(/\/$/, "");
+}
+
+// Status sinkron disimpan per project Supabase. Kalau project berganti
+// (mis. pindah ke project baru), sinkron dimulai dari awal lagi.
+function readSyncState() {
+  const projectKey = currentSupabaseProjectKey();
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(SYNC_STATE_STORAGE_KEY) || "null");
+
+    if (saved && saved.project === projectKey) {
+      return { cursors: {}, ...saved };
+    }
+  } catch {
+    // abaikan cache rusak
+  }
+
+  return { project: projectKey, initialized: false, cursors: {} };
+}
+
+function writeSyncState(state) {
+  localStorage.setItem(
+    SYNC_STATE_STORAGE_KEY,
+    JSON.stringify({ ...state, project: currentSupabaseProjectKey() })
+  );
+}
+
+function sinceWithOverlap(cursor, overlapMs = SYNC_OVERLAP_MS) {
+  if (!cursor) {
+    return null;
+  }
+
+  const time = new Date(cursor).getTime();
+
+  if (Number.isNaN(time)) {
+    return null;
+  }
+
+  return new Date(Math.max(time - overlapMs, 0)).toISOString();
+}
+
+function mergeRowsById(currentRows, incomingRows) {
+  const byId = new Map();
+
+  (currentRows || []).forEach((row) => byId.set(String(row.id), row));
+  (incomingRows || []).forEach((row) =>
+    byId.set(String(row.id), { ...(byId.get(String(row.id)) || {}), ...row })
+  );
+
+  return Array.from(byId.values());
+}
+
+function sortProductsByName(rows) {
+  return [...rows].sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), "id")
+  );
+}
+
+function sortStockBatches(rows) {
+  return [...rows].sort((a, b) => {
+    const dateCompare = String(a.purchaseDate || "").localeCompare(
+      String(b.purchaseDate || "")
+    );
+
+    return dateCompare !== 0 ? dateCompare : Number(a.id) - Number(b.id);
+  });
+}
+
+function sortClosings(rows) {
+  return [...rows].sort((a, b) =>
+    String(b.closedAt || "").localeCompare(String(a.closedAt || ""))
+  );
+}
+
+function isUnsyncedTransaction(transaction) {
+  return transaction.syncStatus === "failed" || transaction.syncStatus === "pending";
+}
+
+// Gabungkan transaksi dari server ke daftar lokal (kunci: kode transaksi).
+// replaceFrom:
+//   undefined -> sinkron bertahap: hanya tambah/ganti yang datang dari server
+//   null      -> ganti semua transaksi lokal yang sudah tersinkron
+//   tanggal   -> ganti transaksi tersinkron mulai tanggal itu (yang lebih lama tetap)
+// Transaksi lokal yang belum tersinkron (pending/failed) selalu dipertahankan.
+function mergeTransactionsFromSupabase(currentTransactions, incomingTransactions, options = {}) {
+  const { replaceFrom } = options;
+  const replaceFromTime =
+    typeof replaceFrom === "string" ? new Date(replaceFrom).getTime() : null;
+
+  const kept = (currentTransactions || []).filter((transaction) => {
+    if (replaceFrom === undefined || isUnsyncedTransaction(transaction)) {
+      return true;
+    }
+
+    if (replaceFrom === null) {
+      return false;
+    }
+
+    return new Date(transaction.date).getTime() < replaceFromTime;
+  });
+
+  const byCode = new Map();
+
+  kept.forEach((transaction) => byCode.set(transaction.code, transaction));
+  (incomingTransactions || []).forEach((transaction) =>
+    byCode.set(transaction.code, transaction)
+  );
+
+  return Array.from(byCode.values()).sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
+}
 
 const defaultSettings = {
   storeName: "Toko Telon Mindi",
@@ -464,6 +588,14 @@ try {
     }
 });
 
+  const transactionsRef = useRef(transactions);
+  const syncInFlightRef = useRef(false);
+  const historyLoadInFlightRef = useRef(false);
+
+  useEffect(() => {
+    transactionsRef.current = transactions;
+  }, [transactions]);
+
   const unsyncedTransactionCount = transactions.filter(
   (transaction) =>
     transaction.syncStatus === "failed" || transaction.syncStatus === "pending"
@@ -622,21 +754,42 @@ useEffect(() => {
     return;
   }
 
-  function refreshOnlineData() {
-    loadAllDataFromSupabaseSilently();
+  // Hemat kuota: tidak lagi unduh ulang semua data tiap 30 detik.
+  // Cek data baru tiap 5 menit, hanya saat aplikasi sedang terlihat di layar.
+  function refreshIfStale() {
+    if (document.visibilityState === "hidden") {
+      return;
+    }
+
+    const lastSyncAt = Number(readSyncState().lastSyncAt || 0);
+
+    if (Date.now() - lastSyncAt >= SYNC_FOCUS_MIN_GAP_MS) {
+      loadAllDataFromSupabaseSilently();
+    }
   }
 
-  window.addEventListener("focus", refreshOnlineData);
+  window.addEventListener("focus", refreshIfStale);
+  document.addEventListener("visibilitychange", refreshIfStale);
 
   const refreshInterval = setInterval(() => {
-    refreshOnlineData();
-  }, 30000);
+    if (document.visibilityState !== "hidden") {
+      loadAllDataFromSupabaseSilently();
+    }
+  }, SYNC_POLL_INTERVAL_MS);
 
   return () => {
-    window.removeEventListener("focus", refreshOnlineData);
+    window.removeEventListener("focus", refreshIfStale);
+    document.removeEventListener("visibilitychange", refreshIfStale);
     clearInterval(refreshInterval);
   };
 }, [isUnlocked]);
+
+useEffect(() => {
+  // Riwayat lama baru diunduh (sekali) saat halaman Riwayat/Laporan dibuka.
+  if (isUnlocked === true && (activePage === "transactions" || activePage === "reports")) {
+    loadOlderTransactionHistoryOnce();
+  }
+}, [isUnlocked, activePage]);
 
 useEffect(() => {
   function handleOnline() {
@@ -778,6 +931,16 @@ function clearTransactions() {
 
   setTransactions([]);
   localStorage.removeItem(TRANSACTIONS_STORAGE_KEY);
+
+  // Sinkron berikutnya memuat ulang transaksi terbaru dari database online
+  // (seperti sebelumnya), riwayat lama dimuat lagi saat Riwayat/Laporan dibuka.
+  const syncState = readSyncState();
+  writeSyncState({
+    ...syncState,
+    initialized: false,
+    fullHistoryLoaded: false,
+    transactionsLoadedFrom: null,
+  });
 
   alert("Riwayat transaksi lokal berhasil dihapus. Stok dan data produk tetap aman.");
 }
@@ -1046,28 +1209,6 @@ cancelledBy: transaction.cancelled_by || "",
 };
 }
 
-function mergeSupabaseTransactionsWithLocalFailed(
-  supabaseTransactions,
-  localTransactions
-) {
-  const mappedSupabaseTransactions = supabaseTransactions.map(mapSupabaseTransaction);
-
-  const unsyncedLocalTransactions = localTransactions.filter(
-    (transaction) =>
-      transaction.syncStatus === "failed" || transaction.syncStatus === "pending"
-  );
-
-  const supabaseCodes = new Set(
-    mappedSupabaseTransactions.map((transaction) => transaction.code)
-  );
-
-  const localOnlyUnsyncedTransactions = unsyncedLocalTransactions.filter(
-    (transaction) => supabaseCodes.has(transaction.code) === false
-  );
-
-  return [...localOnlyUnsyncedTransactions, ...mappedSupabaseTransactions];
-}
-
 function applyUnsyncedTransactionsToStockBatches(stockBatches, localTransactions) {
   const updatedBatches = stockBatches.map((batch) => ({ ...batch }));
 
@@ -1334,64 +1475,148 @@ async function testSupabaseConnection() {
   }
 }
 
-async function loadAllDataFromSupabaseSilently() {
+// ---------------------------------------------------------------------------
+// Sinkron hemat kuota.
+// Dulu: SEMUA produk, stok dan SELURUH riwayat transaksi diunduh ulang tiap
+// 30 detik + tiap tab difokuskan  ->  kuota egress Supabase gratis jebol.
+// Sekarang:
+//  - muat awal hanya transaksi INITIAL_TRANSACTION_DAYS hari terakhir;
+//  - riwayat lama diunduh SEKALI per perangkat saat halaman Riwayat/Laporan
+//    dibuka, lalu disimpan di browser (localStorage);
+//  - setelah itu hanya baris yang baru/berubah (kolom updated_at) yang diambil,
+//    paling sering tiap 5 menit dan hanya saat aplikasi sedang dibuka.
+// ---------------------------------------------------------------------------
+async function loadAllDataFromSupabaseSilently({ force = false } = {}) {
+  if (syncInFlightRef.current) {
+    return;
+  }
+
+  syncInFlightRef.current = true;
+
   try {
-    const supabaseProducts = await fetchProductsFromSupabase();
-    const supabaseProductVariants = await fetchProductVariantsFromSupabase();
-    const supabaseStockBatches = await fetchStockBatchesFromSupabase();
+    const syncState = readSyncState();
+    const isFirstSync = force || syncState.initialized !== true;
+    const cursors = isFirstSync ? {} : { ...syncState.cursors };
+    const nowIso = new Date().toISOString();
+
+    const initialFromDate = new Date(
+      Date.now() - INITIAL_TRANSACTION_DAYS * 24 * 60 * 60 * 1000
+    ).toISOString();
+
+    // Rentang transaksi yang dimuat saat sinkron penuh:
+    // tombol "Refresh" manual pada perangkat yang sudah punya riwayat lengkap
+    // memuat ulang semuanya; selain itu cukup INITIAL_TRANSACTION_DAYS hari.
+    const fullReloadFromDate =
+      force && syncState.fullHistoryLoaded === true ? null : initialFromDate;
+
+    // Perangkat/database baru: buang cache transaksi tersinkron yang lama.
+    // Refresh manual: pertahankan cache riwayat yang lebih tua dari rentang muat.
+    const replaceFrom =
+      syncState.initialized !== true ? null : fullReloadFromDate;
+
+    const supabaseProducts = await fetchProductsFromSupabase(
+      sinceWithOverlap(cursors.products)
+    );
+    const supabaseProductVariants = await fetchProductVariantsFromSupabase(
+      sinceWithOverlap(cursors.productVariants)
+    );
+    const supabaseStockBatches = await fetchStockBatchesFromSupabase(
+      sinceWithOverlap(cursors.stockBatches)
+    );
     const supabaseSettings = await fetchStoreSettingsFromSupabase();
-    const supabaseTransactions = await fetchTransactionsFromSupabase();
-    const supabaseCashierClosings = await fetchCashierClosingsFromSupabase();
+    const supabaseTransactions = isFirstSync
+      ? await fetchTransactionsFromSupabase({ fromDate: fullReloadFromDate })
+      : await fetchTransactionsFromSupabase({
+          since: sinceWithOverlap(cursors.transactions),
+        });
+    const supabaseCashierClosings = await fetchCashierClosingsFromSupabase(
+      sinceWithOverlap(cursors.cashierClosings)
+    );
     const supabaseOpenSession = await fetchOpenCashierSessionFromSupabase();
 
-    setProducts(supabaseProducts.map(mapSupabaseProduct));
-    setProductVariants(supabaseProductVariants.map(mapSupabaseProductVariant));
+    const mappedProducts = supabaseProducts.map(mapSupabaseProduct);
+    const mappedVariants = supabaseProductVariants.map(mapSupabaseProductVariant);
+    const mappedTransactions = supabaseTransactions.map(mapSupabaseTransaction);
+    const mappedClosings = supabaseCashierClosings.map(mapSupabaseCashierClosing);
+
+    if (isFirstSync) {
+      setProducts(sortProductsByName(mappedProducts));
+      setProductVariants(mappedVariants);
+      setCashierClosings(sortClosings(mappedClosings));
+    } else {
+      if (mappedProducts.length > 0) {
+        setProducts((current) =>
+          sortProductsByName(mergeRowsById(current, mappedProducts))
+        );
+      }
+
+      if (mappedVariants.length > 0) {
+        setProductVariants((current) =>
+          mergeRowsById(current, mappedVariants).sort(
+            (a, b) => Number(a.id) - Number(b.id)
+          )
+        );
+      }
+
+      if (mappedClosings.length > 0) {
+        setCashierClosings((current) =>
+          sortClosings(mergeRowsById(current, mappedClosings))
+        );
+      }
+    }
 
     setTransactions((currentTransactions) =>
-      mergeSupabaseTransactionsWithLocalFailed(
-        supabaseTransactions,
-        currentTransactions
-      )
+      mergeTransactionsFromSupabase(currentTransactions, mappedTransactions, {
+        replaceFrom: isFirstSync ? replaceFrom : undefined,
+      })
     );
 
-    setCashierClosings(
-  supabaseCashierClosings.map(mapSupabaseCashierClosing)
-);
-
     if (supabaseOpenSession) {
-  const supabaseCashFlows = await fetchCashFlowsBySessionFromSupabase(
-    supabaseOpenSession.id
-  );
-
-  const mappedCashFlows = supabaseCashFlows.map(mapSupabaseCashFlow);
-
-  setCashierSession({
-    ...mapSupabaseCashierSession(supabaseOpenSession),
-    cashIn: mappedCashFlows.filter((flow) => flow.type === "in"),
-    cashOut: mappedCashFlows.filter((flow) => flow.type === "out"),
-  });
-} else {
-  setCashierSession({
-    id: null,
-    isOpen: false,
-    openedAt: null,
-    closedAt: null,
-    openingCash: 0,
-    cashIn: [],
-    cashOut: [],
-  });
-}
-
-    setStockBatches((currentStockBatches) => {
-      const mappedSupabaseStockBatches = supabaseStockBatches.map(
-        mapSupabaseStockBatch
+      const supabaseCashFlows = await fetchCashFlowsBySessionFromSupabase(
+        supabaseOpenSession.id
       );
 
-      return applyUnsyncedTransactionsToStockBatches(
-        mappedSupabaseStockBatches,
-        transactions
+      const mappedCashFlows = supabaseCashFlows.map(mapSupabaseCashFlow);
+
+      setCashierSession({
+        ...mapSupabaseCashierSession(supabaseOpenSession),
+        cashIn: mappedCashFlows.filter((flow) => flow.type === "in"),
+        cashOut: mappedCashFlows.filter((flow) => flow.type === "out"),
+      });
+    } else {
+      setCashierSession({
+        id: null,
+        isOpen: false,
+        openedAt: null,
+        closedAt: null,
+        openingCash: 0,
+        cashIn: [],
+        cashOut: [],
+      });
+    }
+
+    const mappedStockBatches = supabaseStockBatches.map(mapSupabaseStockBatch);
+    const latestLocalTransactions = transactionsRef.current;
+
+    if (isFirstSync) {
+      setStockBatches(
+        applyUnsyncedTransactionsToStockBatches(
+          mappedStockBatches,
+          latestLocalTransactions
+        )
       );
-    });
+    } else if (mappedStockBatches.length > 0) {
+      // Hanya batch yang berubah di server yang diganti; batch lain sudah
+      // memuat potongan stok transaksi lokal yang belum tersinkron.
+      const adjustedBatches = applyUnsyncedTransactionsToStockBatches(
+        mappedStockBatches,
+        latestLocalTransactions
+      );
+
+      setStockBatches((current) =>
+        sortStockBatches(mergeRowsById(current, adjustedBatches))
+      );
+    }
 
     if (supabaseSettings) {
       setSettings((currentSettings) => ({
@@ -1401,10 +1626,88 @@ async function loadAllDataFromSupabaseSilently() {
       }));
     }
 
+    const nextState = {
+      ...syncState,
+      initialized: true,
+      lastSyncAt: Date.now(),
+      cursors: {
+        products: latestUpdatedAt(supabaseProducts, cursors.products || SYNC_EPOCH),
+        productVariants: latestUpdatedAt(
+          supabaseProductVariants,
+          cursors.productVariants || SYNC_EPOCH
+        ),
+        stockBatches: latestUpdatedAt(
+          supabaseStockBatches,
+          cursors.stockBatches || SYNC_EPOCH
+        ),
+        transactions: latestUpdatedAt(
+          supabaseTransactions,
+          cursors.transactions ||
+            (isFirstSync ? sinceWithOverlap(nowIso, 10 * 60 * 1000) : SYNC_EPOCH)
+        ),
+        cashierClosings: latestUpdatedAt(
+          supabaseCashierClosings,
+          cursors.cashierClosings || SYNC_EPOCH
+        ),
+      },
+    };
+
+    if (isFirstSync) {
+      nextState.transactionsLoadedFrom = fullReloadFromDate;
+      nextState.fullHistoryLoaded =
+        fullReloadFromDate === null ||
+        (replaceFrom !== null && syncState.fullHistoryLoaded === true);
+    }
+
+    writeSyncState(nextState);
     setSupabaseStatus("connected");
   } catch (error) {
     console.error("Gagal auto load Supabase:", error);
     setSupabaseStatus("failed");
+  } finally {
+    syncInFlightRef.current = false;
+  }
+}
+
+// Riwayat transaksi lama: diunduh sekali per perangkat (dibagi per halaman),
+// hanya saat halaman Riwayat atau Laporan dibuka.
+async function loadOlderTransactionHistoryOnce() {
+  const syncState = readSyncState();
+
+  if (
+    syncState.initialized !== true ||
+    syncState.fullHistoryLoaded === true ||
+    historyLoadInFlightRef.current
+  ) {
+    return;
+  }
+
+  historyLoadInFlightRef.current = true;
+
+  try {
+    const olderTransactions = await fetchTransactionsFromSupabase({
+      beforeDate: syncState.transactionsLoadedFrom || undefined,
+    });
+
+    const mappedOlder = olderTransactions.map(mapSupabaseTransaction);
+
+    if (mappedOlder.length > 0) {
+      setTransactions((currentTransactions) =>
+        mergeTransactionsFromSupabase(currentTransactions, mappedOlder)
+      );
+    }
+
+    const latestState = readSyncState();
+
+    writeSyncState({
+      ...latestState,
+      fullHistoryLoaded: true,
+      transactionsLoadedFrom: null,
+    });
+  } catch (error) {
+    console.error("Gagal memuat riwayat transaksi lama:", error);
+  } finally {
+    historyLoadInFlightRef.current = false;
   }
 }
 
@@ -1417,7 +1720,7 @@ async function refreshAllDataFromSupabase() {
     return;
   }
 
-  await loadAllDataFromSupabaseSilently();
+  await loadAllDataFromSupabaseSilently({ force: true });
 
   alert("Data online berhasil direfresh.");
 }

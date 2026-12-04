@@ -1,16 +1,87 @@
 import { supabase } from "../lib/supabaseClient";
 
-export async function fetchProductsFromSupabase() {
-  const { data, error } = await supabase
-    .from("products")
-    .select("*")
-    .order("name", { ascending: true });
+// ---------------------------------------------------------------------------
+// Hemat kuota (egress): ambil hanya kolom yang dipakai aplikasi, dan hanya
+// baris yang baru/berubah sejak sinkron terakhir (pakai kolom updated_at).
+// ---------------------------------------------------------------------------
 
-  if (error) {
-    throw error;
+const PRODUCT_COLUMNS = "id,name,category,price,cost,unit,active,updated_at";
+const PRODUCT_VARIANT_COLUMNS =
+  "id,product_id,name,qty_multiplier,price,active,updated_at";
+const STOCK_BATCH_COLUMNS =
+  "id,product_id,batch_code,purchase_date,qty_initial,qty_remaining,cost,updated_at";
+const STORE_SETTINGS_COLUMNS =
+  "id,store_name,address,phone,receipt_note,low_stock_threshold,updated_at";
+const TRANSACTION_COLUMNS = `
+  id,code,transaction_date,subtotal,discount,total,cash_received,change_amount,
+  payment_method,profit,status,original_subtotal,original_discount,original_total,
+  original_profit,cancel_reason,cancelled_at,cancelled_by,cashier_name,cashier_role,
+  payment_status,paid_amount,debt_amount,customer_name,customer_phone,debt_note,
+  due_date,updated_at,
+  transaction_items (
+    id,product_id,variant_id,name,product_name,variant_name,category,unit,qty,
+    qty_multiplier,fifo_qty,price,subtotal,total_cost,profit,
+    transaction_item_batches (stock_batch_id,batch_code,purchase_date,qty,cost,total_cost)
+  )
+`;
+const CASHIER_SESSION_COLUMNS = "id,is_open,opened_at,closed_at,opening_cash";
+const CASH_FLOW_COLUMNS = "id,cashier_session_id,type,note,amount,created_at";
+const CASHIER_CLOSING_COLUMNS = `
+  id,cashier_session_id,opened_at,closed_at,opening_cash,sales_total,cash_in_total,
+  cash_out_total,discount_total,profit_total,transaction_count,estimated_closing_cash,
+  actual_closing_cash,difference,status,updated_at
+`;
+
+// Batas baris per permintaan. Supabase memotong di 1000 baris, jadi kita ambil
+// bertahap per halaman supaya tidak ada data yang hilang diam-diam.
+const PAGE_SIZE = 500;
+
+async function fetchAllPages(buildQuery) {
+  const rows = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
+
+    if (error) {
+      throw error;
+    }
+
+    const page = data || [];
+    rows.push(...page);
+
+    if (page.length < PAGE_SIZE) {
+      return rows;
+    }
+
+    from += PAGE_SIZE;
   }
+}
 
-  return data || [];
+function applySince(query, since) {
+  return since ? query.gt("updated_at", since) : query;
+}
+
+// Waktu updated_at terbaru di sekumpulan baris (dipakai sebagai "kursor" sinkron).
+export function latestUpdatedAt(rows, previous = null) {
+  let latest = previous;
+
+  (rows || []).forEach((row) => {
+    if (row && row.updated_at && (!latest || row.updated_at > latest)) {
+      latest = row.updated_at;
+    }
+  });
+
+  return latest;
+}
+
+export async function fetchProductsFromSupabase(since = null) {
+  return fetchAllPages(() =>
+    applySince(supabase.from("products").select(PRODUCT_COLUMNS), since).order(
+      "id",
+      { ascending: true }
+    )
+  );
 }
 
 export async function createProductInSupabase(product) {
@@ -87,36 +158,30 @@ export async function updateProductVariantInSupabase(variant) {
   }
 }
 
-export async function fetchProductVariantsFromSupabase() {
-  const { data, error } = await supabase
-    .from("product_variants")
-    .select("*")
-    .order("id", { ascending: true });
-
-  if (error) {
-    throw error;
-  }
-
-  return data || [];
+export async function fetchProductVariantsFromSupabase(since = null) {
+  return fetchAllPages(() =>
+    applySince(
+      supabase.from("product_variants").select(PRODUCT_VARIANT_COLUMNS),
+      since
+    ).order("id", { ascending: true })
+  );
 }
 
-export async function fetchStockBatchesFromSupabase() {
-  const { data, error } = await supabase
-    .from("stock_batches")
-    .select("*")
-    .order("purchase_date", { ascending: true });
-
-  if (error) {
-    throw error;
-  }
-
-  return data || [];
+export async function fetchStockBatchesFromSupabase(since = null) {
+  return fetchAllPages(() =>
+    applySince(
+      supabase.from("stock_batches").select(STOCK_BATCH_COLUMNS),
+      since
+    )
+      .order("purchase_date", { ascending: true })
+      .order("id", { ascending: true })
+  );
 }
 
 export async function fetchStoreSettingsFromSupabase() {
   const { data, error } = await supabase
     .from("store_settings")
-    .select("*")
+    .select(STORE_SETTINGS_COLUMNS)
     .eq("id", 1)
     .maybeSingle();
 
@@ -159,7 +224,7 @@ export async function updateStoreSettingsInSupabase(settings) {
   const { data, error } = await supabase
     .from("store_settings")
     .upsert(row, { onConflict: "id" })
-    .select()
+    .select(STORE_SETTINGS_COLUMNS)
     .single();
 
   if (error) {
@@ -209,7 +274,7 @@ export async function createTransactionInSupabase(transaction) {
   const { data: createdTransaction, error: transactionError } = await supabase
     .from("transactions")
     .insert(transactionRow)
-    .select()
+    .select("id,code")
     .single();
 
   if (transactionError) {
@@ -237,7 +302,7 @@ export async function createTransactionInSupabase(transaction) {
   const { data: createdItems, error: itemsError } = await supabase
     .from("transaction_items")
     .insert(transactionItems)
-    .select();
+    .select("id");
 
   if (itemsError) {
     throw itemsError;
@@ -380,31 +445,37 @@ export async function updateUsedStockBatchesInSupabase(transaction, stockBatches
   }
 }
 
-export async function fetchTransactionsFromSupabase() {
-  const { data, error } = await supabase
-    .from("transactions")
-    .select(
-      `
-      *,
-      transaction_items (
-        *,
-        transaction_item_batches (*)
-      )
-    `
-    )
-    .order("transaction_date", { ascending: false });
+// Ambil transaksi secara terbatas:
+// - since: hanya transaksi yang baru/berubah (mis. dibatalkan) sejak sinkron terakhir
+// - fromDate / beforeDate: rentang tanggal transaksi (untuk muat awal & riwayat lama)
+export async function fetchTransactionsFromSupabase({
+  since = null,
+  fromDate = null,
+  beforeDate = null,
+} = {}) {
+  return fetchAllPages(() => {
+    let query = supabase.from("transactions").select(TRANSACTION_COLUMNS);
 
-  if (error) {
-    throw error;
-  }
+    query = applySince(query, since);
 
-  return data || [];
+    if (fromDate) {
+      query = query.gte("transaction_date", fromDate);
+    }
+
+    if (beforeDate) {
+      query = query.lt("transaction_date", beforeDate);
+    }
+
+    return query
+      .order("transaction_date", { ascending: false })
+      .order("id", { ascending: false });
+  });
 }
 
 export async function fetchCurrentProfileFromSupabase(userId) {
   const { data, error } = await supabase
     .from("profiles")
-    .select("*")
+    .select("id,name,role,active")
     .eq("id", userId)
     .single();
 
@@ -441,7 +512,7 @@ export async function saveCashierSessionToSupabase(session) {
 export async function fetchOpenCashierSessionFromSupabase() {
   const { data, error } = await supabase
     .from("cashier_sessions")
-    .select("*")
+    .select(CASHIER_SESSION_COLUMNS)
     .eq("is_open", true)
     .order("opened_at", { ascending: false })
     .limit(1)
@@ -461,7 +532,7 @@ export async function fetchCashFlowsBySessionFromSupabase(cashierSessionId) {
 
   const { data, error } = await supabase
     .from("cash_flows")
-    .select("*")
+    .select(CASH_FLOW_COLUMNS)
     .eq("cashier_session_id", cashierSessionId)
     .order("created_at", { ascending: true });
 
@@ -515,15 +586,13 @@ export async function createCashierClosingInSupabase(closing) {
   }
 }
 
-export async function fetchCashierClosingsFromSupabase() {
-  const { data, error } = await supabase
-    .from("cashier_closings")
-    .select("*")
-    .order("closed_at", { ascending: false });
-
-  if (error) {
-    throw error;
-  }
-
-  return data || [];
+export async function fetchCashierClosingsFromSupabase(since = null) {
+  return fetchAllPages(() =>
+    applySince(
+      supabase.from("cashier_closings").select(CASHIER_CLOSING_COLUMNS),
+      since
+    )
+      .order("closed_at", { ascending: false })
+      .order("id", { ascending: false })
+  );
 }
