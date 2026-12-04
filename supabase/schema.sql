@@ -160,6 +160,9 @@ create table if not exists cashier_closings (
 -- "add column if not exists" supaya aman juga untuk database hasil restore backup lama.
 
 alter table products add column if not exists updated_at timestamptz not null default now();
+-- Foto produk + label besar untuk tombol kasir (lihat migrasi 20261205000000_foto_produk.sql)
+alter table products add column if not exists image_url text;
+alter table products add column if not exists short_label text;
 alter table product_variants add column if not exists updated_at timestamptz not null default now();
 alter table stock_batches add column if not exists updated_at timestamptz not null default now();
 alter table store_settings add column if not exists updated_at timestamptz not null default now();
@@ -270,6 +273,22 @@ as $$ select 'ok'::text; $$;
 grant execute on function keep_alive() to anon, authenticated;
 grant execute on function is_active_staff() to authenticated;
 
+-- Apakah user yang login adalah ADMIN aktif? (dipakai untuk upload foto produk)
+create or replace function is_active_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from profiles p
+    where p.id = auth.uid() and p.active = true and p.role = 'admin'
+  );
+$$;
+
+grant execute on function is_active_admin() to authenticated;
+
 -- ---------- Keamanan (Row Level Security) ----------
 -- Aplikasi login lewat Supabase Auth, jadi semua request datang sebagai "authenticated".
 -- Hanya staf aktif yang boleh baca/tulis. Pengunjung tanpa login (anon) tidak bisa apa-apa.
@@ -312,6 +331,42 @@ begin
   using (id = auth.uid());
 end;
 $$;
+
+-- ---------- Foto produk (Supabase Storage) ----------
+-- Bucket publik: foto bisa dibuka lewat URL publik (di-cache browser lama),
+-- tapi hanya admin aktif yang boleh upload / ganti / hapus. Batas 300 KB per file.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-images', 'product-images', true, 307200, array['image/webp', 'image/jpeg', 'image/png'])
+on conflict (id) do update
+set public = true,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "product images public read" on storage.objects;
+create policy "product images public read"
+  on storage.objects for select
+  to public
+  using (bucket_id = 'product-images');
+
+drop policy if exists "product images admin insert" on storage.objects;
+create policy "product images admin insert"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'product-images' and is_active_admin());
+
+drop policy if exists "product images admin update" on storage.objects;
+create policy "product images admin update"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'product-images' and is_active_admin())
+  with check (bucket_id = 'product-images' and is_active_admin());
+
+drop policy if exists "product images admin delete" on storage.objects;
+create policy "product images admin delete"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'product-images' and is_active_admin());
 
 -- Refresh cache skema API supaya kolom baru langsung dikenali.
 notify pgrst, 'reload schema';

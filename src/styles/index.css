@@ -29,3 +29,6 @@
 
 @import "./desktop.css";
 @import "./smartphone.css";
+
+/* --- Foto produk (tombol bergambar) --- */
+@import "./components/product-photos.css";

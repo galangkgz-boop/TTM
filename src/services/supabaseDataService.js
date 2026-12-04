@@ -5,7 +5,25 @@ import { supabase } from "../lib/supabaseClient";
 // baris yang baru/berubah sejak sinkron terakhir (pakai kolom updated_at).
 // ---------------------------------------------------------------------------
 
-const PRODUCT_COLUMNS = "id,name,category,price,cost,unit,active,updated_at";
+const PRODUCT_COLUMNS =
+  "id,name,category,price,cost,unit,active,image_url,short_label,updated_at";
+// Dipakai kalau migrasi foto produk belum dijalankan (kolom image_url belum ada),
+// supaya kasir tetap jalan normal.
+const PRODUCT_COLUMNS_LEGACY = "id,name,category,price,cost,unit,active,updated_at";
+const PRODUCT_IMAGE_BUCKET = "product-images";
+
+// Error Postgres/PostgREST "kolom tidak ada" (migrasi belum dijalankan).
+function isMissingColumnError(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    /image_url|short_label/i.test(message)
+  );
+}
+
+let productPhotoColumnsAvailable = true;
 const PRODUCT_VARIANT_COLUMNS =
   "id,product_id,name,qty_multiplier,price,active,updated_at";
 const STOCK_BATCH_COLUMNS =
@@ -76,12 +94,123 @@ export function latestUpdatedAt(rows, previous = null) {
 }
 
 export async function fetchProductsFromSupabase(since = null) {
-  return fetchAllPages(() =>
-    applySince(supabase.from("products").select(PRODUCT_COLUMNS), since).order(
-      "id",
-      { ascending: true }
-    )
-  );
+  const fetchWith = (columns) =>
+    fetchAllPages(() =>
+      applySince(supabase.from("products").select(columns), since).order("id", {
+        ascending: true,
+      })
+    );
+
+  if (productPhotoColumnsAvailable) {
+    try {
+      return await fetchWith(PRODUCT_COLUMNS);
+    } catch (error) {
+      if (!isMissingColumnError(error)) {
+        throw error;
+      }
+
+      console.warn("Kolom foto produk belum ada di database. Jalankan migrasi foto produk.");
+      productPhotoColumnsAvailable = false;
+    }
+  }
+
+  return fetchWith(PRODUCT_COLUMNS_LEGACY);
+}
+
+function productPhotoFields(product) {
+  if (!productPhotoColumnsAvailable) {
+    return {};
+  }
+
+  const fields = {};
+
+  if (product.imageUrl !== undefined) {
+    fields.image_url = product.imageUrl || null;
+  }
+
+  if (product.shortLabel !== undefined) {
+    const label = String(product.shortLabel || "").trim();
+    fields.short_label = label ? label : null;
+  }
+
+  return fields;
+}
+
+// Simpan baris produk; kalau kolom foto belum ada, ulangi tanpa kolom foto.
+async function writeProductRow(write, baseRow, product) {
+  const photoFields = productPhotoFields(product);
+  const { error } = await write({ ...baseRow, ...photoFields });
+
+  if (!error) {
+    return;
+  }
+
+  if (Object.keys(photoFields).length > 0 && isMissingColumnError(error)) {
+    productPhotoColumnsAvailable = false;
+    const retry = await write(baseRow);
+
+    if (retry.error) {
+      throw retry.error;
+    }
+
+    return;
+  }
+
+  throw error;
+}
+
+export function areProductPhotosAvailable() {
+  return productPhotoColumnsAvailable;
+}
+
+// Upload foto produk ke Supabase Storage (hanya admin; diatur policy database).
+// Nama file selalu baru (ada timestamp) supaya browser boleh cache selamanya
+// dan ganti foto otomatis = alamat baru.
+export async function uploadProductImageToSupabase(productId, blob, extension = "webp") {
+  const path =
+    "products/" + String(productId) + "-" + String(Date.now()) + "." + extension;
+
+  const { error } = await supabase.storage
+    .from(PRODUCT_IMAGE_BUCKET)
+    .upload(path, blob, {
+      cacheControl: "31536000",
+      contentType: blob.type || (extension === "jpg" ? "image/jpeg" : "image/webp"),
+      upsert: false,
+    });
+
+  if (error) {
+    throw error;
+  }
+
+  const { data } = supabase.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export function productImagePathFromUrl(url) {
+  const marker = "/" + PRODUCT_IMAGE_BUCKET + "/";
+  const value = String(url || "");
+  const index = value.indexOf(marker);
+
+  if (index === -1) {
+    return null;
+  }
+
+  return decodeURIComponent(value.slice(index + marker.length).split("?")[0]);
+}
+
+// Hapus file foto lama (tidak wajib berhasil; gagal hapus tidak mengganggu kasir).
+export async function deleteProductImageFromSupabase(url) {
+  const path = productImagePathFromUrl(url);
+
+  if (!path) {
+    return;
+  }
+
+  const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([path]);
+
+  if (error) {
+    throw error;
+  }
 }
 
 export async function createProductInSupabase(product) {
@@ -95,11 +224,11 @@ export async function createProductInSupabase(product) {
     active: product.active,
   };
 
-  const { error } = await supabase.from("products").insert(row);
-
-  if (error) {
-    throw error;
-  }
+  await writeProductRow(
+    (values) => supabase.from("products").insert(values),
+    row,
+    product
+  );
 }
 
 export async function updateProductInSupabase(product) {
@@ -112,14 +241,11 @@ export async function updateProductInSupabase(product) {
     active: product.active,
   };
 
-  const { error } = await supabase
-    .from("products")
-    .update(row)
-    .eq("id", product.id);
-
-  if (error) {
-    throw error;
-  }
+  await writeProductRow(
+    (values) => supabase.from("products").update(values).eq("id", product.id),
+    row,
+    product
+  );
 }
 
 export async function createProductVariantInSupabase(variant) {

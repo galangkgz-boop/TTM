@@ -1,0 +1,322 @@
+/* =========================
+   Tombol bergambar (foto produk)
+   Dimuat paling akhir supaya menimpa gaya kartu produk lama.
+========================= */
+
+/* ---------- Foto / kotak inisial ---------- */
+.product-photo {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: #f1f5f9;
+  border-radius: 12px;
+}
+
+.product-photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.product-photo-fallback {
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-weight: 950;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.product-photo-tile {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  font-size: clamp(22px, 2.4vw, 32px);
+}
+
+.product-photo-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.product-photo-large {
+  width: min(240px, 70vw);
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  font-size: 48px;
+}
+
+/* ---------- Kartu produk di Kasir ---------- */
+.cashier-product-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+  gap: 10px !important;
+}
+
+.product-card.photo-tile {
+  min-height: 0 !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 8px !important;
+}
+
+.product-card.photo-tile .product-card-content {
+  flex: 1 1 auto;
+}
+
+.product-card.photo-tile .product-card-content strong {
+  max-width: 100% !important;
+  font-size: clamp(11px, 0.9vw, 14px) !important;
+  line-height: 1.2 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-card.photo-tile .product-card-footer span {
+  font-size: clamp(12px, 0.95vw, 15px) !important;
+}
+
+/* Label besar (PENDEK / LONG / 8cm ...) */
+.product-short-label {
+  display: inline-block;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 8px;
+  color: #ffffff;
+  background: #111827;
+  font-style: normal;
+  font-size: clamp(14px, 1.3vw, 18px);
+  font-weight: 950;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-short-label.preview {
+  margin-top: 8px;
+  font-size: 20px;
+}
+
+.cart-short-label {
+  display: inline-block;
+  margin: 0 0 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: #ffffff;
+  background: #111827;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 950;
+  letter-spacing: 0.03em;
+}
+
+/* Tab Terlaris */
+.cashier-category-tabs .best-seller-tab {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+.cashier-category-tabs .best-seller-tab.active {
+  color: #ffffff;
+  background: #d97706;
+  border-color: #d97706;
+}
+
+/* ---------- Keranjang ---------- */
+.cart-item-main.has-thumb {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.cart-item-main.has-thumb .cart-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cart-item-main.has-thumb > strong {
+  flex: 0 0 auto;
+}
+
+/* ---------- Cek barang di jendela Pembayaran ---------- */
+.payment-check-items {
+  margin: 0 0 12px;
+}
+
+.payment-check-title {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ttm-text-soft, #64748b);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.payment-check-list {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.payment-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 5px;
+  border: 1px solid var(--ttm-border, #e2e8f0);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.payment-check-item > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.payment-check-item strong {
+  display: block;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.payment-check-item > span {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 950;
+}
+
+/* ---------- Halaman Produk (admin) ---------- */
+.product-name-with-photo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.product-name-with-photo strong {
+  display: block;
+}
+
+.small-photo-button {
+  padding: 6px 10px;
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+  color: #92400e;
+  background: #fef3c7;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.product-photo-modal {
+  max-width: 460px;
+}
+
+.product-photo-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.product-photo-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.product-photo-help {
+  margin: 0;
+  color: var(--ttm-text-soft, #64748b);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.product-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-pick-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  color: #ffffff;
+  background: var(--ttm-primary, #2563eb);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.photo-pick-button.disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.photo-pick-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.product-photo-label-input {
+  display: grid;
+  gap: 5px;
+  font-weight: 800;
+}
+
+.product-photo-label-input input {
+  min-height: 44px;
+  font-size: 16px;
+  text-transform: uppercase;
+}
+
+.product-photo-label-input small {
+  color: var(--ttm-text-soft, #64748b);
+  font-weight: 500;
+}
+
+.product-photo-message {
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #1e3a8a;
+  background: #eff6ff;
+  font-size: 13px;
+}
+
+/* ---------- Smartphone ---------- */
+@media (max-width: 768px) {
+  .cashier-product-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .product-card.photo-tile {
+    padding: 7px !important;
+  }
+
+  .product-card.photo-tile .product-card-content strong {
+    font-size: 12px !important;
+  }
+
+  .product-short-label {
+    font-size: 15px;
+  }
+
+  .payment-check-list {
+    max-height: 150px;
+  }
+}
