@@ -163,6 +163,10 @@ alter table products add column if not exists updated_at timestamptz not null de
 -- Foto produk + label besar untuk tombol kasir (lihat migrasi 20261205000000_foto_produk.sql)
 alter table products add column if not exists image_url text;
 alter table products add column if not exists short_label text;
+
+-- Barcode produk (lihat migrasi 20261207000000_barcode.sql)
+alter table products add column if not exists barcode text;
+create index if not exists idx_products_barcode on products (barcode) where barcode is not null;
 alter table product_variants add column if not exists updated_at timestamptz not null default now();
 alter table stock_batches add column if not exists updated_at timestamptz not null default now();
 alter table store_settings add column if not exists updated_at timestamptz not null default now();

@@ -344,3 +344,50 @@
 .scan-panel > .scan-stage { order: 2; flex: 0 0 auto; height: min(34vh, 75vw); }
 .scan-panel > .scan-status { order: 3; }
 .scan-panel > .scan-ragu { order: 4; }
+
+/* ---------- Barcode ---------- */
+.barcode-notice {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.barcode-notice.is-ok {
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #86efac;
+}
+.barcode-notice.is-error {
+  background: #fee2e2;
+  color: #7f1d1d;
+  border: 1px solid #fca5a5;
+}
+.barcode-field-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.barcode-field-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.barcode-field-row button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.barcode-warning {
+  display: block;
+  margin-top: 4px;
+  color: #b91c1c;
+  font-weight: 700;
+}
+.barcode-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--ttm-muted, #64748b);
+}
+.barcode-scan-modal {
+  max-width: 560px;
+  width: calc(100vw - 24px);
+}

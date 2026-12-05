@@ -5,6 +5,9 @@ import { supabase } from "../lib/supabaseClient";
 // baris yang baru/berubah sejak sinkron terakhir (pakai kolom updated_at).
 // ---------------------------------------------------------------------------
 
+const PRODUCT_COLUMNS_FULL =
+  "id,name,category,price,cost,unit,active,image_url,short_label,barcode,updated_at";
+// Dipakai kalau migrasi barcode belum dijalankan (kolom barcode belum ada).
 const PRODUCT_COLUMNS =
   "id,name,category,price,cost,unit,active,image_url,short_label,updated_at";
 // Dipakai kalau migrasi foto produk belum dijalankan (kolom image_url belum ada),
@@ -19,11 +22,16 @@ function isMissingColumnError(error) {
   return (
     code === "42703" ||
     code === "PGRST204" ||
-    /image_url|short_label/i.test(message)
+    /image_url|short_label|barcode/i.test(message)
   );
 }
 
+function mentionsBarcode(error) {
+  return /barcode/i.test(String(error?.message || "") + " " + String(error?.details || ""));
+}
+
 let productPhotoColumnsAvailable = true;
+let productBarcodeColumnAvailable = true;
 const PRODUCT_VARIANT_COLUMNS =
   "id,product_id,name,qty_multiplier,price,active,updated_at";
 const STOCK_BATCH_COLUMNS =
@@ -101,6 +109,19 @@ export async function fetchProductsFromSupabase(since = null) {
       })
     );
 
+  if (productPhotoColumnsAvailable && productBarcodeColumnAvailable) {
+    try {
+      return await fetchWith(PRODUCT_COLUMNS_FULL);
+    } catch (error) {
+      if (!isMissingColumnError(error)) {
+        throw error;
+      }
+
+      console.warn("Kolom barcode belum ada di database. Jalankan migrasi barcode.");
+      productBarcodeColumnAvailable = false;
+    }
+  }
+
   if (productPhotoColumnsAvailable) {
     try {
       return await fetchWith(PRODUCT_COLUMNS);
@@ -136,17 +157,45 @@ function productPhotoFields(product) {
   return fields;
 }
 
-// Simpan baris produk; kalau kolom foto belum ada, ulangi tanpa kolom foto.
+function productBarcodeFields(product) {
+  if (!productBarcodeColumnAvailable || product.barcode === undefined) {
+    return {};
+  }
+
+  const code = String(product.barcode || "").trim();
+  return { barcode: code ? code : null };
+}
+
+// Simpan baris produk; kalau kolom barcode/foto belum ada, ulangi tanpa kolom itu.
 async function writeProductRow(write, baseRow, product) {
   const photoFields = productPhotoFields(product);
-  const { error } = await write({ ...baseRow, ...photoFields });
+  const barcodeFields = productBarcodeFields(product);
+  const { error } = await write({ ...baseRow, ...photoFields, ...barcodeFields });
 
   if (!error) {
     return;
   }
 
-  if (Object.keys(photoFields).length > 0 && isMissingColumnError(error)) {
+  if (!isMissingColumnError(error)) {
+    throw error;
+  }
+
+  if (Object.keys(barcodeFields).length > 0 && (mentionsBarcode(error) || !Object.keys(photoFields).length)) {
+    productBarcodeColumnAvailable = false;
+    const retry = await write({ ...baseRow, ...photoFields });
+
+    if (!retry.error) {
+      return;
+    }
+
+    if (!isMissingColumnError(retry.error)) {
+      throw retry.error;
+    }
+  }
+
+  if (Object.keys(photoFields).length > 0 || Object.keys(barcodeFields).length > 0) {
     productPhotoColumnsAvailable = false;
+    productBarcodeColumnAvailable = false;
     const retry = await write(baseRow);
 
     if (retry.error) {
@@ -157,6 +206,10 @@ async function writeProductRow(write, baseRow, product) {
   }
 
   throw error;
+}
+
+export function isProductBarcodeAvailable() {
+  return productBarcodeColumnAvailable;
 }
 
 export function areProductPhotosAvailable() {

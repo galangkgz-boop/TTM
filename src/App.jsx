@@ -44,6 +44,15 @@ import {
 import { useScanRefs } from "./lib/scanSettings";
 import { syncScanRefs } from "./lib/scanRefsStore";
 import { SCAN_MODEL_ID } from "./lib/scanMatcher";
+import { BarcodeScanModal } from "./components/BarcodeScan";
+import {
+  buildBarcodeIndex,
+  createKeyboardScanDetector,
+  findBarcodeOwner,
+  findProductByBarcode,
+  normalizeBarcode,
+} from "./lib/barcode";
+import { beep } from "./lib/scanModel";
 
 const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
 import {
@@ -415,6 +424,7 @@ function mapSupabaseProduct(product) {
     // Kolom foto hanya ikut kalau ada di data (sebelum migrasi foto, kolomnya belum ada).
     ...("image_url" in product ? { imageUrl: product.image_url || null } : {}),
     ...("short_label" in product ? { shortLabel: product.short_label || "" } : {}),
+    ...("barcode" in product ? { barcode: product.barcode || "" } : {}),
   };
 }
 
@@ -2762,6 +2772,7 @@ const [dueDate, setDueDate] = useState("");
 const [completedTransaction, setCompletedTransaction] = useState(null);
 const [variantPickerProduct, setVariantPickerProduct] = useState(null);
 const [isScanOpen, setIsScanOpen] = useState(false);
+const [barcodeNotice, setBarcodeNotice] = useState(null); // { text, ok }
 // HP: keranjang tampil sebagai lembar bawah (hanya tampilan)
 const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
@@ -2844,7 +2855,8 @@ const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
     const matchSearch = (product) =>
       String(product.name || "").toLowerCase().includes(keyword) ||
       String(product.category || "").toLowerCase().includes(keyword) ||
-      String(product.shortLabel || "").toLowerCase().includes(keyword);
+      String(product.shortLabel || "").toLowerCase().includes(keyword) ||
+      (keyword.length >= 4 && String(product.barcode || "").toLowerCase().includes(keyword));
 
     if (effectiveCategory === BEST_SELLER_CATEGORY) {
       // Saat mencari, cari di semua produk supaya tidak ada yang "hilang".
@@ -3025,6 +3037,7 @@ function openScan() {
   setIsScanOpen(true);
 }
 
+
 function handleProductClick(product) {
   if (isCashierOpen === false) {
     alert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
@@ -3124,6 +3137,89 @@ if (existingItem) {
     ];
   });
 }
+
+// ---------- Barcode (scanner pistol USB / ketik di kotak cari) ----------
+const barcodeIndex = useMemo(() => buildBarcodeIndex(activeProducts), [activeProducts]);
+
+function showBarcodeNotice(text, ok) {
+  setBarcodeNotice((prev) => ({ text, ok, seq: (prev?.seq || 0) + 1 }));
+}
+
+// Hasil: true kalau nomor ini barcode produk terdaftar (berhasil/gagal masuk).
+function handleBarcodeInput(rawCode, { silentUnknown = false } = {}) {
+  const code = normalizeBarcode(rawCode);
+  if (!code) return false;
+  const product = findProductByBarcode(barcodeIndex, code);
+
+  if (!product) {
+    if (!silentUnknown) {
+      showBarcodeNotice("Barcode belum terdaftar: " + code, false);
+      beep(330, 250);
+    }
+    return false;
+  }
+
+  const result = addFromScan(product) || {};
+
+  if (result.ok) {
+    beep();
+    showBarcodeNotice(
+      result.variant ? product.name + " — pilih varian" : "✓ " + product.name + " +1",
+      true
+    );
+  } else {
+    beep(330, 250);
+    showBarcodeNotice(result.message || "Gagal menambah produk.", false);
+  }
+
+  return true;
+}
+
+const handleBarcodeInputRef = useRef(handleBarcodeInput);
+useEffect(() => {
+  handleBarcodeInputRef.current = handleBarcodeInput;
+});
+
+const keyboardBlockedRef = useRef(false);
+useEffect(() => {
+  keyboardBlockedRef.current = isPaymentOpen || Boolean(variantPickerProduct);
+}, [isPaymentOpen, variantPickerProduct]);
+
+// Scanner pistol USB "mengetik" angka sangat cepat lalu Enter.
+useEffect(() => {
+  const detector = createKeyboardScanDetector();
+
+  function onKeyDown(event) {
+    const target = event.target;
+    const tag = String(target?.tagName || "").toLowerCase();
+    const typingInField =
+      tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable;
+
+    // Kotak cari & kolom lain menangani ketikannya sendiri.
+    if (typingInField || keyboardBlockedRef.current || event.ctrlKey || event.altKey || event.metaKey) {
+      detector.reset();
+      return;
+    }
+
+    const code = detector.push(event.key, performance.now());
+
+    if (event.key === "Enter" && code) {
+      // Jangan sampai Enter "mengklik" tombol produk yang sedang fokus.
+      event.preventDefault();
+      event.stopPropagation();
+      handleBarcodeInputRef.current(code);
+    }
+  }
+
+  window.addEventListener("keydown", onKeyDown, true);
+  return () => window.removeEventListener("keydown", onKeyDown, true);
+}, []);
+
+useEffect(() => {
+  if (!barcodeNotice) return undefined;
+  const timer = setTimeout(() => setBarcodeNotice(null), 3000);
+  return () => clearTimeout(timer);
+}, [barcodeNotice]);
 
 function increaseQty(cartItemId) {
   if (isCashierOpen === false) {
@@ -3356,8 +3452,19 @@ setIsPaymentOpen(false);
           <input
             type="text"
             value={search}
-            placeholder="Cari produk..."
+            placeholder="Cari produk / scan barcode..."
             onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              const typed = normalizeBarcode(search);
+              if (typed.length >= 4 && handleBarcodeInput(typed, { silentUnknown: !/^\d{6,}$/.test(typed) })) {
+                event.preventDefault();
+                setSearch("");
+              } else if (/^\d{6,}$/.test(typed)) {
+                event.preventDefault();
+                setSearch("");
+              }
+            }}
           />
           <button
             type="button"
@@ -3367,6 +3474,12 @@ setIsPaymentOpen(false);
             {isScanOpen ? "Tutup Scan" : "Scan Kamera"}
           </button>
         </div>
+
+        {barcodeNotice ? (
+          <div className={"barcode-notice" + (barcodeNotice.ok ? " is-ok" : " is-error")}>
+            {barcodeNotice.text}
+          </div>
+        ) : null}
 
         {isScanOpen ? (
           <ScanCameraPanel
@@ -4388,6 +4501,8 @@ function ProductsPage({
   const [productCategory, setProductCategory] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productUnit, setProductUnit] = useState("pcs");
+  const [productBarcode, setProductBarcode] = useState("");
+  const [isBarcodeScanOpen, setIsBarcodeScanOpen] = useState(false);
   const [selectedVariantProduct, setSelectedVariantProduct] = useState(null);
   const [editingVariant, setEditingVariant] = useState(null);
   const [variantName, setVariantName] = useState("");
@@ -4565,6 +4680,8 @@ const filteredProducts = sortedProducts.filter((product) => {
     setProductCategory("");
     setProductPrice("");
     setProductUnit("pcs");
+    setProductBarcode("");
+    setIsBarcodeScanOpen(false);
   }
 
   function openAddProductForm() {
@@ -4578,6 +4695,7 @@ const filteredProducts = sortedProducts.filter((product) => {
     setProductCategory(product.category);
     setProductPrice(String(product.price));
     setProductUnit(product.unit);
+    setProductBarcode(product.barcode || "");
     setIsProductFormOpen(true);
   }
 
@@ -4593,6 +4711,18 @@ const filteredProducts = sortedProducts.filter((product) => {
     const category = productCategory.trim();
     const price = Number(productPrice || 0);
     const unit = productUnit.trim();
+    const barcode = normalizeBarcode(productBarcode);
+    const barcodeOwner = barcode
+      ? findBarcodeOwner(products, barcode, editingProduct ? editingProduct.id : null)
+      : null;
+
+    if (barcodeOwner) {
+      alert(
+        "Barcode " + barcode + " sudah dipakai produk \"" + barcodeOwner.name +
+          "\". Satu barcode hanya boleh untuk satu produk."
+      );
+      return;
+    }
 
     if (!name) {
       alert("Nama produk wajib diisi.");
@@ -4621,6 +4751,7 @@ const filteredProducts = sortedProducts.filter((product) => {
         category: category,
         price: price,
         unit: unit,
+        barcode: barcode,
       };
 
       onUpdateProduct(updatedProduct);
@@ -4637,6 +4768,7 @@ const filteredProducts = sortedProducts.filter((product) => {
       cost: 0,
       stock: 0,
       unit: unit,
+      barcode: barcode,
       active: true,
     };
 
@@ -5089,6 +5221,45 @@ function submitVariantForm(event) {
                 />
               </label>
 
+              <label>
+                Barcode (opsional)
+                <div className="barcode-field-row">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={productBarcode}
+                    onChange={(event) => setProductBarcode(event.target.value)}
+                    onKeyDown={(event) => {
+                      // Scanner pistol mengetik angka lalu Enter: jangan langsung simpan form.
+                      if (event.key === "Enter") event.preventDefault();
+                    }}
+                    placeholder="Scan atau ketik nomor barcode"
+                  />
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setIsBarcodeScanOpen(true)}
+                  >
+                    Scan Barcode
+                  </button>
+                </div>
+                {(() => {
+                  const code = normalizeBarcode(productBarcode);
+                  const owner = code
+                    ? findBarcodeOwner(products, code, editingProduct ? editingProduct.id : null)
+                    : null;
+                  return owner ? (
+                    <small className="barcode-warning">
+                      Barcode ini sudah dipakai: {owner.name}
+                    </small>
+                  ) : (
+                    <small className="barcode-hint">
+                      Bisa diisi pakai kamera (tombol Scan Barcode) atau scanner pistol.
+                    </small>
+                  );
+                })()}
+              </label>
+
               <div className="product-form-actions">
                 <button type="button" className="secondary-button" onClick={closeProductForm}>
                   Batal
@@ -5101,6 +5272,16 @@ function submitVariantForm(event) {
             </form>
           </div>
         </div>
+      ) : null}
+
+      {isProductFormOpen && isBarcodeScanOpen ? (
+        <BarcodeScanModal
+          onClose={() => setIsBarcodeScanOpen(false)}
+          onDetected={(code) => {
+            setProductBarcode(code);
+            setIsBarcodeScanOpen(false);
+          }}
+        />
       ) : null}
 
       {selectedVariantProduct ? (

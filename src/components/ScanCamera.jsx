@@ -31,6 +31,7 @@ import {
   stopCamera,
 } from "../lib/scanModel";
 import { applyScanRefRows, syncScanRefs } from "../lib/scanRefsStore";
+import { buildBarcodeIndex, findProductByBarcode, readBarcodeFromVideo } from "../lib/barcode";
 import {
   areScanRefsAvailable,
   createScanRefsInSupabase,
@@ -322,6 +323,11 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
 
   const backgroundRef = useRef([]);
   const lastBackgroundAddRef = useRef(0);
+  const barcodeCanvasRef = useRef(null);
+  // Barcode terakhir yang terbaca: { code, lastSeen } -> cegah masuk dobel
+  // selama barang yang sama masih di depan kamera.
+  const lastBarcodeRef = useRef(null);
+  const unknownBarcodeRef = useRef({ code: "", at: 0 });
   const fpsRef = useRef({ frames: 0, since: 0 });
 
   const sensitivity = getScanSensitivity(settings.sensitivity);
@@ -341,6 +347,7 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
     () => new Map(products.map((p) => [String(p.id), p])),
     [products]
   );
+  const barcodeIndex = useMemo(() => buildBarcodeIndex(products), [products]);
 
   const { trainedRefs, catalogRefs, trainedIds } = useProductIndex(
     products,
@@ -401,6 +408,46 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
     const video = videoRef.current;
     const canvas = canvasRef.current || (canvasRef.current = document.createElement("canvas"));
     if (!video || video.readyState < 2) return;
+
+    // 0) Coba baca barcode dulu. Kalau terbaca dan terdaftar = pasti benar.
+    let barcode = null;
+    try {
+      const barcodeCanvas =
+        barcodeCanvasRef.current || (barcodeCanvasRef.current = document.createElement("canvas"));
+      barcode = await readBarcodeFromVideo(video, barcodeCanvas);
+    } catch (barcodeError) {
+      console.warn("Baca barcode gagal:", barcodeError);
+    }
+
+    const lastBarcode = lastBarcodeRef.current;
+    if (lastBarcode && now - lastBarcode.lastSeen > 1500) {
+      lastBarcodeRef.current = null;
+    }
+
+    if (barcode) {
+      const product = findProductByBarcode(barcodeIndex, barcode);
+      if (product) {
+        setDebug({ barcode, name: product.name, score: 1, bg: 0 });
+        const current = lastBarcodeRef.current;
+        if (current && current.code === barcode) {
+          current.lastSeen = now; // barang yang sama masih di kamera: jangan tambah lagi
+        } else {
+          lastBarcodeRef.current = { code: barcode, lastSeen: now };
+          setRagu(null);
+          handleAdd(product.id, true);
+        }
+        return;
+      }
+
+      setDebug({ barcode, name: "(belum terdaftar)", score: 0, bg: 0 });
+      const unknown = unknownBarcodeRef.current;
+      if (unknown.code !== barcode || now - unknown.at > 4000) {
+        unknownBarcodeRef.current = { code: barcode, at: now };
+        setMessage("Barcode belum terdaftar: " + barcode);
+      }
+      // Lanjut ke pengenalan gambar di bawah.
+    }
+
     if (!drawCenterCrop(video, canvas, settings.zone)) return;
     const vector = l2normalize(await embedCanvas(canvas));
 
@@ -414,6 +461,7 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
 
     // 1) Rekam latar (area scan kosong) saat mulai.
     if (phase === "latar") {
+      if (barcode) return; // ada barang di kamera, jangan jadikan latar
       backgroundRef.current.push(vector);
       if (backgroundRef.current.length >= 8) {
         lastBackgroundAddRef.current = now;
@@ -431,7 +479,7 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
     {
       const topProduct = ranked.find((item) => item.productId !== BACKGROUND_ID);
       const bgItem = ranked.find((item) => item.productId === BACKGROUND_ID);
-      setDebug({
+      if (!barcode) setDebug({
         name: topProduct ? (productById.get(String(topProduct.productId)) || {}).name || "?" : "-",
         score: topProduct ? topProduct.score : 0,
         bg: bgItem ? bgItem.score : 0,
@@ -535,7 +583,11 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
       <p className={"scan-status" + (camera.error || model.status === "error" ? " is-error" : "")}>
         {statusText}
       </p>
-      {debug && phase === "scan" ? (
+      {debug && debug.barcode ? (
+        <p className="scan-status" style={{ fontSize: "12px", opacity: 0.75 }}>
+          Barcode: {debug.barcode} → {String(debug.name).toUpperCase()}
+        </p>
+      ) : debug && phase === "scan" ? (
         <p className="scan-status" style={{ fontSize: "12px", opacity: 0.75 }}>
           Terdekat: {String(debug.name).toUpperCase()} {Math.round(debug.score * 100)}% · Latar{" "}
           {Math.round(debug.bg * 100)}%

@@ -224,7 +224,9 @@ export async function openCamera(preferredId = getSavedCameraId()) {
     );
   }
 
-  const base = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } };
+  // 1280x720 supaya barcode di bungkus cukup tajam untuk dibaca. Pengenalan
+  // gambar tetap memakai potongan tengah yang diperkecil ke 224 px.
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
   const attempts = [];
 
   if (preferredId) {

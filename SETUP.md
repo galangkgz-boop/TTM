@@ -316,3 +316,16 @@ Ini **perkiraan kasar**, bukan angka pasti:
 - **Sekarang:** cek perubahan tiap 5 menit hanya mengembalikan data baru (biasanya kosong,
   ± beberapa KB). Ditambah muat awal 35 hari saat login dan riwayat lama sekali per
   perangkat, totalnya kira-kira **puluhan MB per bulan**.
+
+## Barcode (scanner pistol USB atau kamera)
+
+1. Jalankan sekali di Supabase → SQL Editor: isi file `supabase/migrations/20261207000000_barcode.sql`
+   (aman dijalankan berkali-kali, tidak menghapus data). Sebelum dijalankan, aplikasi tetap jalan,
+   hanya kolom barcode belum tersimpan.
+2. Daftarkan barcode: Admin → Produk → Edit → kolom **Barcode** → tekan **Scan Barcode** (pakai kamera)
+   atau tembak pakai scanner pistol, lalu **Simpan Perubahan**. Satu barcode hanya untuk satu produk.
+3. Di Kasir:
+   - Scanner pistol: langsung tembak barcode, produk masuk keranjang (bunyi bip).
+   - Kamera: buka **Scan Kamera**, dekatkan barcode ke kamera. Kalau barcode terbaca dan terdaftar,
+     produk langsung masuk. Kalau tidak terbaca (misal ketutup es), kamera kembali mengenali dari gambar.
+   - Barcode yang belum didaftarkan muncul pesan "Barcode belum terdaftar".
