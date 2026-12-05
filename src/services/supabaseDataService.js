@@ -414,7 +414,161 @@ export async function updateStoreSettingsInSupabase(settings) {
   return data;
 }
 
-export async function createTransactionInSupabase(transaction) {
+// Pastikan setiap batch FIFO yang dipakai transaksi benar-benar ada di Supabase.
+// Batch yang cuma ada di perangkat (mis. stok ditambah saat koneksi gagal)
+// diunggah dulu dari data lokal, supaya transaksi tidak gagal sinkron
+// ("violates foreign key constraint transaction_item_batches_stock_batch_id_fkey").
+export async function ensureStockBatchesInSupabase(batchIds, localBatches = []) {
+  const ids = [...new Set((batchIds || []).filter(Boolean).map((id) => Number(id)))];
+  const valid = new Set();
+
+  if (ids.length === 0) {
+    return valid;
+  }
+
+  const { data: existing, error } = await supabase
+    .from("stock_batches")
+    .select("id")
+    .in("id", ids);
+
+  if (error) {
+    throw error;
+  }
+
+  (existing || []).forEach((row) => valid.add(Number(row.id)));
+
+  const missingRows = ids
+    .filter((id) => !valid.has(id))
+    .map((id) => (localBatches || []).find((batch) => Number(batch.id) === id))
+    .filter((batch) => batch && batch.productId)
+    .map((batch) => ({
+      id: Number(batch.id),
+      product_id: batch.productId,
+      batch_code: batch.batchCode || "BATCH-" + batch.id,
+      purchase_date: batch.purchaseDate || new Date().toISOString().slice(0, 10),
+      qty_initial: Number(batch.qtyInitial || 0),
+      qty_remaining: Number(batch.qtyRemaining || 0),
+      cost: Number(batch.cost || 0),
+    }));
+
+  if (missingRows.length > 0) {
+    const { error: upsertError } = await supabase
+      .from("stock_batches")
+      .upsert(missingRows, { onConflict: "id" });
+
+    if (upsertError) {
+      throw upsertError;
+    }
+
+    missingRows.forEach((row) => valid.add(row.id));
+  }
+
+  return valid;
+}
+
+function buildTransactionItemRows(transaction, transactionId) {
+  return transaction.items.map((item) => ({
+    transaction_id: transactionId,
+    product_id: item.productId || item.id || null,
+    variant_id: item.variantId || null,
+    name: item.name,
+    product_name: item.productName || item.name,
+    variant_name: item.variantName || null,
+    category: item.category || "",
+    unit: item.unit || "pcs",
+    qty: item.qty,
+    qty_multiplier: item.qtyMultiplier || 1,
+    fifo_qty: item.fifoQty || item.qty,
+    price: item.price,
+    subtotal: item.subtotal,
+    total_cost: item.totalCost || 0,
+    profit: item.profit || 0,
+  }));
+}
+
+async function insertTransactionItemBatches(transaction, createdItems, localBatches) {
+  const usedIds = [];
+  transaction.items.forEach((item) => {
+    (item.fifoBatches || []).forEach((batch) => usedIds.push(batch.batchId));
+  });
+
+  const validIds = await ensureStockBatchesInSupabase(usedIds, localBatches);
+  const itemBatchRows = [];
+
+  transaction.items.forEach((item, itemIndex) => {
+    const createdItem = createdItems[itemIndex];
+
+    if (!createdItem || !Array.isArray(item.fifoBatches)) {
+      return;
+    }
+
+    item.fifoBatches.forEach((batch) => {
+      const batchId = batch.batchId ? Number(batch.batchId) : null;
+      itemBatchRows.push({
+        transaction_item_id: createdItem.id,
+        // Batch yang tidak bisa ditemukan di mana pun tetap dicatat
+        // (kode, tanggal, modal) tanpa tautan, daripada transaksi gagal.
+        stock_batch_id: batchId && validIds.has(batchId) ? batchId : null,
+        batch_code: batch.batchCode,
+        purchase_date: batch.purchaseDate,
+        qty: batch.qty,
+        cost: batch.cost,
+        total_cost: batch.totalCost,
+      });
+    });
+  });
+
+  if (itemBatchRows.length > 0) {
+    const { error: batchesError } = await supabase
+      .from("transaction_item_batches")
+      .insert(itemBatchRows);
+
+    if (batchesError) {
+      throw batchesError;
+    }
+  }
+}
+
+// Transaksi yang dulu gagal di tengah jalan (header sudah masuk, tapi
+// barang/batch belum) dilengkapi saat sinkron ulang.
+async function completePartialTransaction(transaction, transactionId, localBatches) {
+  const { data: items, error } = await supabase
+    .from("transaction_items")
+    .select("id, transaction_item_batches (id)")
+    .eq("transaction_id", transactionId)
+    .order("id", { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  if (!items || items.length === 0) {
+    const { data: createdItems, error: itemsError } = await supabase
+      .from("transaction_items")
+      .insert(buildTransactionItemRows(transaction, transactionId))
+      .select("id");
+
+    if (itemsError) {
+      throw itemsError;
+    }
+
+    await insertTransactionItemBatches(transaction, createdItems, localBatches);
+    return;
+  }
+
+  const anyBatchRows = items.some(
+    (item) => (item.transaction_item_batches || []).length > 0
+  );
+  const anyFifo = transaction.items.some(
+    (item) => Array.isArray(item.fifoBatches) && item.fifoBatches.length > 0
+  );
+
+  if (!anyBatchRows && anyFifo && items.length === transaction.items.length) {
+    await insertTransactionItemBatches(transaction, items, localBatches);
+  }
+}
+
+export async function createTransactionInSupabase(transaction, localBatches = []) {
   const { data: existingTransaction, error: existingError } = await supabase
     .from("transactions")
     .select("id")
@@ -426,6 +580,7 @@ export async function createTransactionInSupabase(transaction) {
   }
 
   if (existingTransaction) {
+    await completePartialTransaction(transaction, existingTransaction.id, localBatches);
     return existingTransaction;
   }
 
@@ -460,64 +615,16 @@ export async function createTransactionInSupabase(transaction) {
     throw transactionError;
   }
 
-  const transactionItems = transaction.items.map((item) => ({
-    transaction_id: createdTransaction.id,
-    product_id: item.productId || item.id || null,
-    variant_id: item.variantId || null,
-    name: item.name,
-    product_name: item.productName || item.name,
-    variant_name: item.variantName || null,
-    category: item.category || "",
-    unit: item.unit || "pcs",
-    qty: item.qty,
-    qty_multiplier: item.qtyMultiplier || 1,
-    fifo_qty: item.fifoQty || item.qty,
-    price: item.price,
-    subtotal: item.subtotal,
-    total_cost: item.totalCost || 0,
-    profit: item.profit || 0,
-  }));
-
   const { data: createdItems, error: itemsError } = await supabase
     .from("transaction_items")
-    .insert(transactionItems)
+    .insert(buildTransactionItemRows(transaction, createdTransaction.id))
     .select("id");
 
   if (itemsError) {
     throw itemsError;
   }
 
-  const itemBatchRows = [];
-
-  transaction.items.forEach((item, itemIndex) => {
-    const createdItem = createdItems[itemIndex];
-
-    if (!createdItem || !Array.isArray(item.fifoBatches)) {
-      return;
-    }
-
-    item.fifoBatches.forEach((batch) => {
-      itemBatchRows.push({
-        transaction_item_id: createdItem.id,
-        stock_batch_id: batch.batchId || null,
-        batch_code: batch.batchCode,
-        purchase_date: batch.purchaseDate,
-        qty: batch.qty,
-        cost: batch.cost,
-        total_cost: batch.totalCost,
-      });
-    });
-  });
-
-  if (itemBatchRows.length > 0) {
-    const { error: batchesError } = await supabase
-      .from("transaction_item_batches")
-      .insert(itemBatchRows);
-
-    if (batchesError) {
-      throw batchesError;
-    }
-  }
+  await insertTransactionItemBatches(transaction, createdItems, localBatches);
 
   return createdTransaction;
 }

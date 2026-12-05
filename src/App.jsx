@@ -1354,7 +1354,7 @@ async function addTransaction(transaction, updatedBatches) {
   setStockBatches(updatedBatches);
 
   try {
-    await createTransactionInSupabase(transaction);
+    await createTransactionInSupabase(transaction, updatedBatches);
     await updateUsedStockBatchesInSupabase(transaction, updatedBatches);
 
     setTransactions((currentTransactions) =>
@@ -1857,7 +1857,7 @@ async function retryFailedTransactionSync(showAlert = true) {
 
   for (const transaction of unsyncedTransactions) {
     try {
-      await createTransactionInSupabase(transaction);
+      await createTransactionInSupabase(transaction, stockBatches);
       await updateUsedStockBatchesInSupabase(transaction, stockBatches);
 
       successCount += 1;
@@ -1928,7 +1928,7 @@ async function retrySingleTransactionSync(transaction) {
   }
 
   try {
-    await createTransactionInSupabase(transaction);
+    await createTransactionInSupabase(transaction, stockBatches);
     await updateUsedStockBatchesInSupabase(transaction, stockBatches);
 
     setTransactions((currentTransactions) =>
