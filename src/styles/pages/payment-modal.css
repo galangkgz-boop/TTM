@@ -308,3 +308,68 @@
     font-size: 22px;
   }
 }
+/* =========================
+   5 Des 2026: tombol "Selesaikan Transaksi" harus selalu kelihatan,
+   berapapun jumlah barangnya.
+========================= */
+.payment-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Laptop/PC: 2 kolom. Kiri = daftar barang (digulir sendiri),
+   kanan = total, uang diterima, kembalian, tombol selesai (selalu kelihatan). */
+@media (min-width: 901px) {
+  .modal-backdrop > .payment-modal {
+    width: min(980px, calc(100vw - 32px)) !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 22px;
+    row-gap: 10px;
+    padding: 18px 22px !important;
+  }
+  .modal-backdrop > .payment-modal > .modal-header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .modal-backdrop > .payment-modal > .payment-check-items {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .modal-backdrop > .payment-modal > .payment-check-items .payment-check-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto;
+    align-content: start;
+    padding-right: 4px;
+  }
+  .modal-backdrop > .payment-modal > .payment-side {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 10px;
+    padding-right: 4px;
+  }
+  .payment-side > .modal-actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-top: 8px;
+    background: #ffffff;
+    z-index: 2;
+  }
+  .payment-side .payment-total-box > div,
+  .payment-side .change-box {
+    min-height: 44px;
+  }
+}

@@ -3849,6 +3849,7 @@ setIsPaymentOpen(false);
             </div>
           </div>
 
+          <div className="payment-side">
           <div className="payment-total-box">
             <div>
               <span>Subtotal</span>
@@ -3894,13 +3895,19 @@ setIsPaymentOpen(false);
             </button>
           </div>
 
-          <label>
+          <label className="payment-cash-field">
             {paymentMethod === "Hutang" ? "Dibayar Sekarang" : "Uang Diterima"}
             <input
               type="number"
               min="0"
               value={cashReceived}
               onChange={(event) => setCashReceived(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && isPaymentValid) {
+                  event.preventDefault();
+                  finishTransaction();
+                }
+              }}
               autoFocus
             />
           </label>
@@ -3999,6 +4006,7 @@ setIsPaymentOpen(false);
             >
               Selesaikan Transaksi
             </button>
+          </div>
           </div>
         </div>
       </div>
