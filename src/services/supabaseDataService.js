@@ -357,6 +357,23 @@ export async function fetchStockBatchesFromSupabase(since = null) {
   );
 }
 
+// Daftar id batch yang masih ada di server (ringan: hanya kolom id).
+// Dipakai supaya batch yang sudah dihapus di Supabase ikut hilang dari perangkat.
+export async function fetchStockBatchIdsFromSupabase() {
+  const rows = await fetchAllPages(() =>
+    supabase.from("stock_batches").select("id").order("id", { ascending: true })
+  );
+  return new Set((rows || []).map((row) => Number(row.id)));
+}
+
+// Id batch dibuat dari Date.now(). Batch lokal yang lebih tua dari 24 jam
+// dan tidak ada di server dianggap sudah dihapus, bukan "belum terunggah".
+export const RECENT_LOCAL_BATCH_MS = 24 * 60 * 60 * 1000;
+export function isRecentLocalBatchId(id, now = Date.now()) {
+  const n = Number(id);
+  return Number.isFinite(n) && n > now - RECENT_LOCAL_BATCH_MS && n <= now + 60000;
+}
+
 export async function fetchStoreSettingsFromSupabase() {
   const { data, error } = await supabase
     .from("store_settings")
@@ -439,6 +456,10 @@ export async function ensureStockBatchesInSupabase(batchIds, localBatches = []) 
 
   const missingRows = ids
     .filter((id) => !valid.has(id))
+    // Hanya batch yang baru dibuat di perangkat (belum sempat terunggah)
+    // yang diunggah ulang. Batch lama yang hilang dari server berarti sudah
+    // dihapus dengan sengaja, jadi jangan dihidupkan lagi.
+    .filter((id) => isRecentLocalBatchId(id))
     .map((id) => (localBatches || []).find((batch) => Number(batch.id) === id))
     .filter((batch) => batch && batch.productId)
     .map((batch) => ({

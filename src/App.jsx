@@ -6,6 +6,8 @@ import {
   fetchProductsFromSupabase,
   fetchProductVariantsFromSupabase,
   fetchStockBatchesFromSupabase,
+  fetchStockBatchIdsFromSupabase,
+  isRecentLocalBatchId,
   updateStoreSettingsInSupabase,
   fetchStoreSettingsFromSupabase,
   createTransactionInSupabase,
@@ -1710,6 +1712,25 @@ async function loadAllDataFromSupabaseSilently({ force = false } = {}) {
       setStockBatches((current) =>
         sortStockBatches(mergeRowsById(current, adjustedBatches))
       );
+    }
+
+    if (!isFirstSync) {
+      // Buang batch lokal yang sudah dihapus di Supabase (kecuali batch baru
+      // yang mungkin belum sempat terunggah).
+      try {
+        const serverBatchIds = await fetchStockBatchIdsFromSupabase();
+        if (serverBatchIds.size > 0) {
+          setStockBatches((current) =>
+            current.filter(
+              (batch) =>
+                serverBatchIds.has(Number(batch.id)) ||
+                isRecentLocalBatchId(batch.id)
+            )
+          );
+        }
+      } catch (pruneError) {
+        console.warn("Gagal cek batch yang dihapus:", pruneError);
+      }
     }
 
     if (supabaseSettings) {
