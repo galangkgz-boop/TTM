@@ -392,10 +392,43 @@
   width: calc(100vw - 24px);
 }
 
-/* Fix 5 Des 2026: panel scan jangan sampai kegencet jadi garis tipis
+/* Fix 5 Des 2026: panel scan jangan kegencet jadi garis tipis
    di dalam kolom produk (flex column + overflow hidden). */
 .cashier-products-panel > .scan-panel {
   flex: 0 0 auto;
-  min-height: min(360px, 70vh);
-  max-height: min(68vh, calc(100vh - 170px));
+}
+
+/* Kotak judul "POS TOKO / Kasir / Pilih produk..." disembunyikan
+   (judul sudah ada di bar atas, total ada di keranjang). */
+.cashier-header-card {
+  display: none !important;
+}
+
+/* Laptop/PC: kamera di kiri, tombol & status di kanan, supaya
+   daftar produk tetap kelihatan di bawahnya. */
+@media (min-width: 901px) {
+  .cashier-products-panel > .scan-panel {
+    display: grid;
+    grid-template-columns: minmax(260px, 44%) minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    column-gap: 14px;
+    row-gap: 6px;
+    align-items: start;
+    max-height: none;
+    overflow: visible;
+    padding: 10px;
+  }
+  .cashier-products-panel > .scan-panel > .scan-stage {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: 30vh;
+  }
+  .cashier-products-panel > .scan-panel > :not(.scan-stage) {
+    grid-column: 2;
+    margin: 0;
+  }
+  .cashier-products-panel > .scan-panel > .scan-panel-head { margin-bottom: 0; flex-wrap: wrap; }
+  .cashier-products-panel > .scan-panel > .scan-controls { margin: 0; }
 }
