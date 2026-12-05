@@ -391,3 +391,11 @@
   max-width: 560px;
   width: calc(100vw - 24px);
 }
+
+/* Fix 5 Des 2026: panel scan jangan sampai kegencet jadi garis tipis
+   di dalam kolom produk (flex column + overflow hidden). */
+.cashier-products-panel > .scan-panel {
+  flex: 0 0 auto;
+  min-height: min(360px, 70vh);
+  max-height: min(68vh, calc(100vh - 170px));
+}
