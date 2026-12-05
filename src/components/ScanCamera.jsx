@@ -318,6 +318,7 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
   const [ragu, setRagu] = useState(null);
   const [fps, setFps] = useState(0);
   const [message, setMessage] = useState("");
+  const [debug, setDebug] = useState(null);
 
   const backgroundRef = useRef([]);
   const lastBackgroundAddRef = useRef(0);
@@ -427,12 +428,27 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
     const ranked = rankProducts(index, vector, 4);
     const event = controller.update(now, ranked);
     setView(event);
+    {
+      const topProduct = ranked.find((item) => item.productId !== BACKGROUND_ID);
+      const bgItem = ranked.find((item) => item.productId === BACKGROUND_ID);
+      setDebug({
+        name: topProduct ? (productById.get(String(topProduct.productId)) || {}).name || "?" : "-",
+        score: topProduct ? topProduct.score : 0,
+        bg: bgItem ? bgItem.score : 0,
+      });
+    }
 
     // 2) Latar ikut menyesuaikan cahaya: kalau jelas kosong, perbarui pelan-pelan.
+    // Hanya kalau gambar memang sangat mirip latar kosong. Dulu frame yang
+    // berisi barang (skornya agak rendah) ikut tersimpan sebagai latar, lalu
+    // latar selalu menang dan scan berhenti total.
     const best = event.best;
+    const bg = event.background || ranked.find((item) => item.productId === BACKGROUND_ID);
     if (
       event.type === "idle" &&
-      (!best || best.score < sensitivity.minScore - 0.12) &&
+      bg &&
+      bg.score >= 0.9 &&
+      (!best || best.score < bg.score - 0.08) &&
       now - lastBackgroundAddRef.current > 3000
     ) {
       lastBackgroundAddRef.current = now;
@@ -519,6 +535,12 @@ export function ScanCameraPanel({ products, onAddProduct, onUndo, onClose, rende
       <p className={"scan-status" + (camera.error || model.status === "error" ? " is-error" : "")}>
         {statusText}
       </p>
+      {debug && phase === "scan" ? (
+        <p className="scan-status" style={{ fontSize: "12px", opacity: 0.75 }}>
+          Terdekat: {String(debug.name).toUpperCase()} {Math.round(debug.score * 100)}% · Latar{" "}
+          {Math.round(debug.bg * 100)}%
+        </p>
+      ) : null}
       {camera.notice ? <p className="scan-status is-warning">{camera.notice}</p> : null}
       {message ? <p className="scan-status is-error">{message}</p> : null}
 

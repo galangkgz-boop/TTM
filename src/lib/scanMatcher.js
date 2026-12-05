@@ -194,7 +194,7 @@ export function createAutoAddController(options = {}) {
     const confident =
       best.score >= config.minScore &&
       margin >= config.minMargin &&
-      marginAgainstBackground >= config.minMargin;
+      marginAgainstBackground >= Math.min(config.minMargin, 0.02);
 
     if (best.productId !== candidateId) {
       candidateId = best.productId;
