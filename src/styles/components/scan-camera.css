@@ -330,3 +330,17 @@
 .small-scan-button {
   white-space: nowrap;
 }
+
+/* Panel scan di kasir: tombol pengaturan selalu kelihatan di atas,
+   kamera sedikit lebih pendek, dan panel bisa di-scroll kalau layar pendek. */
+.scan-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
+}
+.scan-panel > .scan-panel-head { order: 0; }
+.scan-panel > .scan-controls { order: 1; margin: 0 0 10px; }
+.scan-panel > .scan-stage { order: 2; flex: 0 0 auto; height: min(34vh, 75vw); }
+.scan-panel > .scan-status { order: 3; }
+.scan-panel > .scan-ragu { order: 4; }
