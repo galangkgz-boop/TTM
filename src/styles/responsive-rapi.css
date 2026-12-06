@@ -317,8 +317,10 @@
     overflow-y: auto !important;
   }
 
+  /* Kasir di HP: grid produk 2 kolom (sebelumnya 3) supaya kartu lebih
+     lebar dan tulisan nama + harga lebih besar dan mudah dibaca. */
   .cashier-product-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
   .cashier-search-row {
@@ -496,23 +498,25 @@
     height: 38px !important;
   }
 
-  /* Grid produk 3 kolom */
+  /* Grid produk 2 kolom di HP & tablet portrait (sebelumnya 3 kolom) —
+     kartu jadi lebih lebar, tulisan nama + harga diperbesar. */
   .cashier-product-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 6px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
   }
 
   .cashier-product-grid .product-card {
-    min-height: 92px !important;
-    padding: 8px 7px !important;
+    min-height: 112px !important;
+    padding: 12px 10px !important;
     border-radius: 14px !important;
   }
 
   .cashier-product-grid .product-card strong,
   .cashier-product-grid .product-card-content strong {
     max-width: 100% !important;
-    margin-top: 14px;
-    font-size: 10.5px !important;
+    margin-top: 16px;
+    font-size: 13px !important;
+    line-height: 1.25 !important;
     display: -webkit-box !important;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -520,7 +524,7 @@
   }
 
   .cashier-product-grid .product-card-footer span {
-    font-size: 10.5px !important;
+    font-size: 13px !important;
   }
 
   .cashier-product-grid .product-card.has-variants::before,
