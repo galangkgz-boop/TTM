@@ -972,3 +972,8 @@
     max-height: min(76dvh, 660px) !important;
   }
 }
+.history-load-more {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}

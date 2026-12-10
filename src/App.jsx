@@ -107,6 +107,65 @@ function writeSyncState(state) {
   );
 }
 
+function isStorageQuotaError(error) {
+  return (
+    error &&
+    (error.name === "QuotaExceededError" ||
+      error.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      error.code === 22 ||
+      error.code === 1014)
+  );
+}
+
+// Riwayat transaksi bisa lebih besar dari batas localStorage (~5 MB).
+// Kalau penuh: simpan transaksi N hari terakhir + semua yang belum tersinkron,
+// lalu tandai riwayat lama perlu dimuat ulang dari Supabase saat Riwayat/Laporan dibuka.
+const TRANSACTION_CACHE_FALLBACK_DAYS = [90, 60, 35, 14, 7];
+
+function persistTransactionsToStorage(transactionList) {
+  try {
+    localStorage.setItem(TRANSACTIONS_STORAGE_KEY, JSON.stringify(transactionList));
+    return;
+  } catch (error) {
+    if (!isStorageQuotaError(error)) {
+      console.error("Gagal menyimpan transaksi lokal:", error);
+      return;
+    }
+  }
+
+  for (const days of TRANSACTION_CACHE_FALLBACK_DAYS) {
+    const cutoffIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const cutoffTime = new Date(cutoffIso).getTime();
+    const trimmed = transactionList.filter(
+      (transaction) =>
+        transaction.syncStatus !== "synced" ||
+        new Date(transaction.date).getTime() >= cutoffTime
+    );
+
+    try {
+      localStorage.setItem(TRANSACTIONS_STORAGE_KEY, JSON.stringify(trimmed));
+      const syncState = readSyncState();
+
+      if (syncState.initialized === true) {
+        writeSyncState({
+          ...syncState,
+          fullHistoryLoaded: false,
+          transactionsLoadedFrom: cutoffIso,
+        });
+      }
+
+      return;
+    } catch (error) {
+      if (!isStorageQuotaError(error)) {
+        console.error("Gagal menyimpan transaksi lokal:", error);
+        return;
+      }
+    }
+  }
+
+  console.error("Penyimpanan browser penuh, transaksi lokal tidak tersimpan.");
+}
+
 function sinceWithOverlap(cursor, overlapMs = SYNC_OVERLAP_MS) {
   if (!cursor) {
     return null;
@@ -687,6 +746,7 @@ try {
   const transactionsRef = useRef(transactions);
   const syncInFlightRef = useRef(false);
   const historyLoadInFlightRef = useRef(false);
+  const olderHistoryLoadedThisSessionRef = useRef(false);
 
   useEffect(() => {
     transactionsRef.current = transactions;
@@ -804,12 +864,44 @@ useEffect(() => {
   setIsMobileSidebarOpen(false);
 }, [activePage]);
 
+  // Simpan riwayat ke browser dengan jeda singkat (JSON ribuan transaksi berat
+  // kalau ditulis ulang tiap perubahan). Saat tab ditutup/disembunyikan langsung disimpan.
+  const pendingTransactionsPersistRef = useRef(null);
+
   useEffect(() => {
-    localStorage.setItem(
-      TRANSACTIONS_STORAGE_KEY, 
-      JSON.stringify(transactions)
-    );
+    pendingTransactionsPersistRef.current = transactions;
+    const timer = setTimeout(() => {
+      if (pendingTransactionsPersistRef.current) {
+        persistTransactionsToStorage(pendingTransactionsPersistRef.current);
+        pendingTransactionsPersistRef.current = null;
+      }
+    }, 800);
+
+    return () => clearTimeout(timer);
   }, [transactions]);
+
+  useEffect(() => {
+    function flushTransactionsPersist() {
+      if (pendingTransactionsPersistRef.current) {
+        persistTransactionsToStorage(pendingTransactionsPersistRef.current);
+        pendingTransactionsPersistRef.current = null;
+      }
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === "hidden") {
+        flushTransactionsPersist();
+      }
+    }
+
+    window.addEventListener("pagehide", flushTransactionsPersist);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.removeEventListener("pagehide", flushTransactionsPersist);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
 
   useEffect(() => {
   localStorage.setItem(
@@ -1799,6 +1891,7 @@ async function loadOlderTransactionHistoryOnce() {
   if (
     syncState.initialized !== true ||
     syncState.fullHistoryLoaded === true ||
+    olderHistoryLoadedThisSessionRef.current ||
     historyLoadInFlightRef.current
   ) {
     return;
@@ -1819,6 +1912,7 @@ async function loadOlderTransactionHistoryOnce() {
       );
     }
 
+    olderHistoryLoadedThisSessionRef.current = true;
     const latestState = readSyncState();
 
     writeSyncState({
@@ -5914,6 +6008,12 @@ function exportStockBatchesCsv() {
   );
 }
 
+const HISTORY_PAGE_SIZE = 50;
+const HISTORY_DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 function TransactionsPage({
   transactions,
   settings,
@@ -5923,8 +6023,14 @@ function TransactionsPage({
   onCancelTransaction,
 }) {
   const [selectedTransaction, setSelectedTransaction] = useState(null);
-  const [historyPeriod, setHistoryPeriod] = useState("all");
+  // Default Harian: dulu "Semua" bikin ribuan kartu transaksi dirender sekaligus (berat).
+  const [historyPeriod, setHistoryPeriod] = useState("daily");
+  const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE);
   const [cancelTarget, setCancelTarget] = useState(null);
+
+  useEffect(() => {
+    setVisibleCount(HISTORY_PAGE_SIZE);
+  }, [historyPeriod]);
   const [cancelReason, setCancelReason] = useState("");
 
   function exportTransactionsCsv() {
@@ -6061,25 +6167,26 @@ function openEditTransaction(transaction) {
   );
 }
 
-const filteredTransactions = transactions.filter((transaction) =>
-  isHistoryTransactionInPeriod(transaction.date, historyPeriod)
-);
+const { filteredTransactions, totalOmzet, totalProfit } = useMemo(() => {
+  const filtered = transactions.filter((transaction) =>
+    isHistoryTransactionInPeriod(transaction.date, historyPeriod)
+  );
+  let omzet = 0;
+  let profit = 0;
 
-const activeFilteredTransactions = filteredTransactions.filter(
-  (transaction) => transaction.status !== "cancelled"
-);
+  filtered.forEach((transaction) => {
+    if (transaction.status !== "cancelled") {
+      omzet += Number(transaction.total || 0);
+      profit += Number(transaction.profit || 0);
+    }
+  });
 
-const totalOmzet = activeFilteredTransactions.reduce(
-  (total, transaction) => total + Number(transaction.total || 0),
-  0
-);
+  return { filteredTransactions: filtered, totalOmzet: omzet, totalProfit: profit };
+}, [transactions, historyPeriod]);
 
-const totalProfit = activeFilteredTransactions.reduce(
-  (total, transaction) => total + Number(transaction.profit || 0),
-  0
-);
-
-const totalTransactionCount = activeFilteredTransactions.length;
+// Kartu yang dirender dibatasi per halaman; ringkasan tetap menghitung semua.
+const visibleTransactions = filteredTransactions.slice(0, visibleCount);
+const hiddenTransactionCount = filteredTransactions.length - visibleTransactions.length;
 
   return (
     <div>
@@ -6180,7 +6287,7 @@ const totalTransactionCount = activeFilteredTransactions.length;
 </div>
 
       <div className="transaction-list">
-        {filteredTransactions.map((transaction) => (
+        {visibleTransactions.map((transaction) => (
           <div key={transaction.id} className="transaction-card">
             <div className="transaction-card-header">
               <div>
@@ -6202,10 +6309,7 @@ const totalTransactionCount = activeFilteredTransactions.length;
                           : "Menunggu Sinkron"}
                     </span>
                 <p>
-                  {new Date(transaction.date).toLocaleString("id-ID", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
+                  {HISTORY_DATE_FORMATTER.format(new Date(transaction.date))}
                 </p>
               </div>
 
@@ -6272,6 +6376,17 @@ const totalTransactionCount = activeFilteredTransactions.length;
             </div>
           </div>
         ))}
+
+        {hiddenTransactionCount > 0 ? (
+          <button
+            type="button"
+            className="secondary-button history-load-more"
+            onClick={() => setVisibleCount((count) => count + HISTORY_PAGE_SIZE)}
+          >
+            Tampilkan {Math.min(HISTORY_PAGE_SIZE, hiddenTransactionCount)} lagi (sisa{" "}
+            {hiddenTransactionCount})
+          </button>
+        ) : null}
 
         {transactions.length === 0 ? (
   <div className="empty-state">
