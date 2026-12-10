@@ -1,0 +1,1179 @@
+/* =========================================================
+   TTM POS — Tema Material You (Material Design 3)
+   ---------------------------------------------------------
+   File ini di-import PALING AKHIR di styles/index.css, jadi
+   semua aturan di sini menimpa tema lama TANPA mengubah
+   JSX, logika kasir, atau data Supabase (visual saja).
+
+   Skema warna: M3 light, seed hijau TTM (#2f9e73).
+   - primary            : hijau gelap (tombol utama, aksen)
+   - secondary-container: hijau muda (item menu aktif, chip aktif)
+   - surface-container  : abu-hijau muda (kartu, panel)
+   - Bentuk M3: xs 4, sm 8, md 12, lg 16, xl 28, full (pill)
+   - Elevasi M3 level 1-3 (bayangan tipis, tanpa gradasi)
+   ========================================================= */
+
+:root {
+  /* --- Peran warna M3 (light scheme, seed hijau TTM) --- */
+  --md3-primary: #006b55;
+  --md3-on-primary: #ffffff;
+  --md3-primary-container: #7cf8bc;
+  --md3-on-primary-container: #002117;
+  --md3-secondary: #4a6357;
+  --md3-on-secondary: #ffffff;
+  --md3-secondary-container: #cce8d8;
+  --md3-on-secondary-container: #062015;
+  --md3-tertiary: #3d6373;
+  --md3-on-tertiary: #ffffff;
+  --md3-tertiary-container: #c3e7f5;
+  --md3-on-tertiary-container: #001f29;
+  --md3-error: #ba1a1a;
+  --md3-on-error: #ffffff;
+  --md3-error-container: #ffdad6;
+  --md3-on-error-container: #410002;
+  --md3-surface: #f6f8f5;
+  --md3-surface-dim: #d8dbd3;
+  --md3-surface-bright: #f6f8f5;
+  --md3-surface-container-lowest: #ffffff;
+  --md3-surface-container-low: #eff2ec;
+  --md3-surface-container: #e9ece6;
+  --md3-surface-container-high: #e3e7e0;
+  --md3-surface-container-highest: #dee2db;
+  --md3-on-surface: #191c19;
+  --md3-on-surface-variant: #404943;
+  --md3-outline: #72796f;
+  --md3-outline-variant: #bfc9bd;
+  --md3-inverse-surface: #2d312c;
+  --md3-inverse-on-surface: #eff1ea;
+  --md3-inverse-primary: #59dba2;
+  --md3-scrim: rgba(0, 0, 0, 0.32);
+
+  /* --- State layer M3 (lapisan hover/fokus/tekan) --- */
+  --md3-state-hover: rgba(25, 28, 25, 0.08);
+  --md3-state-focus: rgba(25, 28, 25, 0.12);
+  --md3-state-pressed: rgba(25, 28, 25, 0.12);
+  --md3-state-hover-primary: rgba(0, 107, 85, 0.08);
+  --md3-state-hover-on-primary: rgba(255, 255, 255, 0.08);
+
+  /* --- Elevasi M3 --- */
+  --md3-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+  --md3-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+  --md3-elevation-3: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
+
+  /* --- Bentuk M3 --- */
+  --md3-shape-xs: 4px;
+  --md3-shape-sm: 8px;
+  --md3-shape-md: 12px;
+  --md3-shape-lg: 16px;
+  --md3-shape-xl: 28px;
+  --md3-shape-full: 999px;
+
+  /* --- Dipetakan ke token lama (--ttm-*) supaya semua
+         komponen yang pakai variabel ikut berubah --- */
+  --ttm-primary: #006b55;
+  --ttm-primary-hover: #005744;
+  --ttm-primary-dark: #002117;
+  --ttm-primary-soft: #cce8d8;
+  --ttm-info: #3d6373;
+  --ttm-info-soft: #c3e7f5;
+  --ttm-bg: #f6f8f5;
+  --ttm-bg-soft: #eff2ec;
+  --ttm-surface: #ffffff;
+  --ttm-surface-soft: #eff2ec;
+  --ttm-surface-muted: #e9ece6;
+  --ttm-text: #191c19;
+  --ttm-text-soft: #404943;
+  --ttm-muted: #72796f;
+  --ttm-muted-soft: #72796f;
+  --ttm-border: #bfc9bd;
+  --ttm-border-soft: #dde3da;
+  --ttm-border-strong: #72796f;
+  --ttm-success: #006b55;
+  --ttm-success-dark: #002117;
+  --ttm-success-soft: #cce8d8;
+  --ttm-warning: #7a5800;
+  --ttm-warning-dark: #3a2b00;
+  --ttm-warning-soft: #ffefc7;
+  --ttm-danger: #ba1a1a;
+  --ttm-danger-dark: #410002;
+  --ttm-danger-soft: #ffdad6;
+  --ttm-radius-xs: 4px;
+  --ttm-radius-sm: 8px;
+  --ttm-radius-md: 12px;
+  --ttm-radius-lg: 16px;
+  --ttm-radius-xl: 28px;
+  --ttm-radius-pill: 999px;
+  --ttm-shadow-xs: var(--md3-elevation-1);
+  --ttm-shadow-sm: var(--md3-elevation-1);
+  --ttm-shadow-md: var(--md3-elevation-2);
+  --ttm-shadow-lg: var(--md3-elevation-3);
+}
+
+/* =========================================================
+   Global — latar datar, tanpa gradasi
+   ========================================================= */
+
+body {
+  background: var(--md3-surface);
+}
+
+::selection {
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--md3-primary);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-color: var(--md3-outline-variant) transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--md3-outline-variant);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--md3-outline);
+  background-clip: padding-box;
+}
+
+/* =========================================================
+   Layout — navigation drawer M3 + top app bar datar
+   ========================================================= */
+
+.app-shell {
+  background: transparent;
+}
+
+/* Sidebar gelap -> navigation drawer M3 (terang) */
+.sidebar {
+  background: var(--md3-surface-container-low);
+  color: var(--md3-on-surface);
+  border-right: 1px solid var(--md3-outline-variant);
+  box-shadow: none;
+}
+
+.brand {
+  background: transparent;
+  border: 0;
+  padding: 12px 14px;
+}
+
+.brand-logo {
+  background: var(--md3-primary);
+  color: var(--md3-on-primary);
+  border-radius: var(--md3-shape-md);
+  box-shadow: none;
+}
+
+.brand h1 {
+  color: var(--md3-on-surface);
+  font-weight: 700;
+}
+
+.brand p {
+  color: var(--md3-on-surface-variant);
+  font-weight: 500;
+}
+
+/* Item menu M3: label sedang, aktif = pill secondary-container */
+.menu-item {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  color: var(--md3-on-surface-variant);
+  background: transparent;
+  font-weight: 500;
+}
+
+.menu-item:hover {
+  transform: none;
+  color: var(--md3-on-surface);
+  background: var(--md3-state-hover);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.menu-item.active {
+  color: var(--md3-on-secondary-container);
+  background: var(--md3-secondary-container);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.menu-badge,
+.menu-item .badge,
+.nav-badge {
+  background: var(--md3-error);
+  color: var(--md3-on-error);
+  border-radius: var(--md3-shape-full);
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--md3-outline-variant);
+}
+
+/* Top app bar M3: datar, tanpa kartu mengambang */
+.topbar {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.eyebrow,
+.cashier-eyebrow {
+  color: var(--md3-primary);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.topbar h2 {
+  color: var(--md3-on-surface);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 28px;
+}
+
+.topbar p {
+  color: var(--md3-on-surface-variant);
+}
+
+/* Area konten M3: datar, kartu-kartu di dalamnya yang bicara */
+.page-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Judul section mengikuti skala tipe M3 */
+.page-header h3,
+.section-header h3,
+.panel-header h3,
+.card-header h3,
+.section-title h3,
+.section-title h4 {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.page-header p,
+.section-header p,
+.panel-header p,
+.card-header p,
+.section-title p {
+  color: var(--md3-on-surface-variant);
+}
+
+/* =========================================================
+   Tombol M3 — filled, outlined, tonal, danger, ikon
+   ========================================================= */
+
+/* Filled button: tombol utama (Bayar, Simpan, Buka Kasir) */
+.primary-action-button,
+.finish-button,
+.pay-button,
+.login-button,
+.open-cashier-button,
+.close-cashier-button,
+.cash-flow-button.primary {
+  min-height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: var(--md3-primary);
+  color: var(--md3-on-primary);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.primary-action-button:hover,
+.finish-button:hover,
+.pay-button:hover,
+.login-button:hover,
+.open-cashier-button:hover,
+.close-cashier-button:hover,
+.cash-flow-button.primary:hover {
+  transform: none;
+  background: var(--md3-primary);
+  box-shadow: var(--md3-elevation-1);
+}
+
+.primary-action-button:active,
+.finish-button:active,
+.pay-button:active,
+.login-button:active,
+.open-cashier-button:active,
+.close-cashier-button:active,
+.cash-flow-button.primary:active {
+  transform: none;
+  box-shadow: none;
+  background: var(--md3-primary);
+}
+
+/* Outlined button: tombol sekunder */
+.secondary-button,
+.cancel-button,
+.export-button,
+.print-button,
+.test-print-button,
+.cash-flow-button,
+.edit-button,
+.detail-button,
+.variant-button,
+.retry-button,
+.pin-role-tab {
+  min-height: 40px;
+  padding: 0 24px;
+  border: 1px solid var(--md3-outline);
+  border-radius: var(--md3-shape-full);
+  background: transparent;
+  color: var(--md3-primary);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.secondary-button:hover,
+.cancel-button:hover,
+.export-button:hover,
+.print-button:hover,
+.test-print-button:hover,
+.cash-flow-button:hover,
+.edit-button:hover,
+.detail-button:hover,
+.variant-button:hover,
+.retry-button:hover,
+.pin-role-tab:hover {
+  transform: none;
+  border-color: var(--md3-outline);
+  background: var(--md3-state-hover-primary);
+  box-shadow: none;
+}
+
+/* Tonal button: aksi sukses/aktif (tanpa gradasi) */
+.activate-button,
+.success-button {
+  min-height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: var(--md3-secondary-container);
+  color: var(--md3-on-secondary-container);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.activate-button:hover,
+.success-button:hover {
+  transform: none;
+  border-color: transparent;
+  background: var(--md3-secondary-container);
+  box-shadow: var(--md3-elevation-1);
+}
+
+/* Danger: tonal merah M3 */
+.danger-button,
+.delete-button,
+.cancel-transaction-button,
+.deactivate-button {
+  min-height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.danger-button:hover,
+.delete-button:hover,
+.cancel-transaction-button:hover,
+.deactivate-button:hover {
+  transform: none;
+  border-color: transparent;
+  background: var(--md3-error-container);
+  box-shadow: var(--md3-elevation-1);
+}
+
+/* Tombol kecil di tabel (edit/hapus/aktif) tetap tonal, pill */
+.small-edit-button,
+.small-activate-button,
+.small-danger-button,
+.small-photo-button,
+.small-variant-button {
+  border-radius: var(--md3-shape-full);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.small-activate-button {
+  background: var(--md3-secondary-container);
+  color: var(--md3-on-secondary-container);
+  border-color: transparent;
+}
+
+.small-danger-button {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+  border-color: transparent;
+}
+
+/* Icon button M3: bulat penuh, tanpa border */
+.icon-button,
+.modal-close,
+.qty-button,
+.cart-qty-button,
+.remove-cart-button {
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: transparent;
+  color: var(--md3-on-surface-variant);
+  box-shadow: none;
+}
+
+.icon-button:hover,
+.modal-close:hover,
+.qty-button:hover,
+.cart-qty-button:hover {
+  transform: none;
+  border-color: transparent;
+  background: var(--md3-state-hover);
+}
+
+.remove-cart-button:hover {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.qty-button,
+.cart-qty-button {
+  background: var(--md3-surface-container-highest);
+  color: var(--md3-on-surface);
+}
+
+.modal-close {
+  background: transparent;
+}
+
+.payment-modal .modal-close,
+.payment-modal .modal-close-button {
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: transparent;
+  color: var(--md3-on-surface-variant);
+  box-shadow: none;
+}
+
+/* Tombol nonaktif M3 */
+button:disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  opacity: 1;
+}
+
+.primary-action-button:disabled,
+.finish-button:disabled,
+.pay-button:disabled,
+.login-button:disabled {
+  background: rgba(25, 28, 25, 0.12);
+  color: rgba(25, 28, 25, 0.38);
+  box-shadow: none;
+}
+
+/* =========================================================
+   Chip & tab M3 — filter kategori, periode, metode bayar
+   ========================================================= */
+
+.category-tab,
+.filter-tab {
+  min-height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--md3-outline);
+  border-radius: var(--md3-shape-sm);
+  background: transparent;
+  color: var(--md3-on-surface);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.category-tab:hover,
+.filter-tab:hover {
+  transform: none;
+  border-color: var(--md3-outline);
+  background: var(--md3-state-hover);
+}
+
+.pin-role-tab.active,
+.category-tab.active,
+.filter-tab.active {
+  border-color: transparent;
+  background: var(--md3-secondary-container);
+  color: var(--md3-on-secondary-container);
+}
+
+.history-filter button {
+  min-height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--md3-outline);
+  border-radius: var(--md3-shape-sm);
+  background: transparent;
+  color: var(--md3-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.history-filter button:hover {
+  background: var(--md3-state-hover);
+}
+
+.history-filter button.active {
+  color: var(--md3-on-primary);
+  background: var(--md3-primary);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Segmented button M3: metode pembayaran Tunai/Hutang */
+.payment-method-tabs {
+  gap: 0;
+  padding: 4px;
+  border-radius: var(--md3-shape-full);
+  background: var(--md3-surface-container-highest);
+  border: 1px solid var(--md3-outline-variant);
+}
+
+.payment-method-tabs button {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  color: var(--md3-on-surface);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.payment-method-tabs button:hover {
+  color: var(--md3-on-surface);
+  background: var(--md3-state-hover);
+}
+
+.payment-method-tabs button.active {
+  color: var(--md3-on-secondary-container);
+  background: var(--md3-secondary-container);
+  box-shadow: none;
+}
+
+/* =========================================================
+   Form M3 — filled text field
+   ========================================================= */
+
+label {
+  color: var(--md3-on-surface-variant);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+input,
+select,
+textarea {
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: var(--md3-shape-md);
+  color: var(--md3-on-surface);
+  background: var(--md3-surface-container-highest);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: transparent;
+  background: var(--md3-surface-container-high);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--md3-primary);
+  box-shadow: 0 0 0 1px var(--md3-primary);
+  background: var(--md3-surface-container-highest);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--md3-on-surface-variant);
+}
+
+.payment-modal label {
+  color: var(--md3-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.payment-modal input,
+.payment-modal textarea {
+  border: 1px solid transparent;
+  border-radius: var(--md3-shape-md);
+  background: var(--md3-surface-container-highest);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* =========================================================
+   Kartu M3 — ringkasan, panel, kartu info
+   ========================================================= */
+
+.dashboard-summary > div,
+.history-summary > div,
+.reports-summary > div,
+.products-summary > div,
+.inventory-summary > div,
+.payment-summary > div,
+.detail-info-grid > div,
+.detail-total-list > div,
+.cashier-session-card,
+.report-card,
+.settings-card,
+.settings-section,
+.info-card,
+.empty-state,
+.empty-cart {
+  border: 1px solid var(--md3-outline-variant);
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-surface-container-lowest);
+  box-shadow: none;
+}
+
+.dashboard-summary strong,
+.history-summary strong,
+.reports-summary strong,
+.products-summary strong,
+.inventory-summary strong,
+.payment-summary strong {
+  color: var(--md3-on-surface);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.dashboard-summary span,
+.history-summary span,
+.reports-summary span,
+.products-summary span,
+.inventory-summary span,
+.payment-summary span {
+  color: var(--md3-on-surface-variant);
+}
+
+/* =========================================================
+   Tabel M3 — tanpa kartu berat, garis tipis saja
+   ========================================================= */
+
+.products-table-wrap,
+.inventory-table-wrap,
+.reports-table-wrap,
+.history-table-wrap,
+.table-wrap {
+  border: 1px solid var(--md3-outline-variant);
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-surface-container-lowest);
+  box-shadow: none;
+}
+
+.products-table th,
+.inventory-table th,
+.reports-table th,
+.history-table th,
+.data-table th {
+  color: var(--md3-on-surface-variant);
+  background: transparent;
+  border-bottom: 1px solid var(--md3-outline-variant);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.products-table td,
+.inventory-table td,
+.history-table td,
+.reports-table td,
+.data-table td {
+  border-bottom: 1px solid var(--md3-surface-container);
+  color: var(--md3-on-surface);
+}
+
+.products-table tbody tr:hover,
+.inventory-table tbody tr:hover,
+.reports-table tbody tr:hover,
+.history-table tbody tr:hover,
+.data-table tbody tr:hover {
+  background: var(--md3-state-hover);
+}
+
+/* =========================================================
+   Kasir — kartu produk, panel, total
+   ========================================================= */
+
+.cashier-header > div,
+.cashier-page-header > div,
+.cashier-header-card > div,
+.cashier-total-card,
+.cashier-total-chip,
+.cashier-total-pill {
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-surface-container-low);
+  box-shadow: none;
+}
+
+.cashier-header h3,
+.cashier-page-header h3,
+.cashier-header-card h3 {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Total kasir = sorotan primary-container M3 */
+.cashier-total-card,
+.cashier-total-chip,
+.cashier-total-pill,
+.cashier-header > div:last-child,
+.cashier-page-header > div:last-child {
+  background: var(--md3-primary-container);
+}
+
+.cashier-total-card span,
+.cashier-total-chip span,
+.cashier-total-pill span,
+.cashier-header > div:last-child span,
+.cashier-page-header > div:last-child span {
+  color: var(--md3-on-primary-container);
+  font-weight: 500;
+}
+
+.cashier-total-card strong,
+.cashier-total-chip strong,
+.cashier-total-pill strong,
+.cashier-header > div:last-child strong,
+.cashier-page-header > div:last-child strong {
+  color: var(--md3-on-primary-container);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.product-panel,
+.products-panel,
+.cashier-products,
+.cashier-products-panel,
+.cashier-cart,
+.cart-panel,
+.cart-section,
+.cashier-cart-panel {
+  border: 0;
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-surface-container-low);
+  box-shadow: none;
+}
+
+/* Kartu produk M3: elevated card, tanpa gradasi */
+.product-card,
+.variant-card {
+  border: 0;
+  border-radius: var(--md3-shape-md);
+  background: var(--md3-surface-container-lowest);
+  box-shadow: var(--md3-elevation-1);
+}
+
+.product-card:hover:not(:disabled) {
+  transform: none;
+  border-color: transparent;
+  box-shadow: var(--md3-elevation-2);
+}
+
+.product-card h4,
+.product-card strong,
+.product-card-content strong {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.product-card-footer span,
+.product-card > div:last-child span {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.product-card-footer small,
+.product-card > div:last-child small {
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: var(--md3-surface-container-high);
+  color: var(--md3-on-surface-variant);
+  font-weight: 500;
+}
+
+.product-card.has-variants::before {
+  background: var(--md3-secondary-container);
+  color: var(--md3-on-secondary-container);
+}
+
+.product-card.no-variants::before {
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
+}
+
+.product-card.is-out-of-stock::before {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.product-card.is-cashier-closed::before {
+  background: var(--md3-tertiary-container);
+  color: var(--md3-on-tertiary-container);
+}
+
+.product-card:disabled {
+  opacity: 0.6;
+}
+
+/* Bar pencarian + tombol scan */
+.cashier-search-row .small-scan-button {
+  border-radius: var(--md3-shape-md);
+  background: var(--md3-surface-container-highest);
+  border: 0;
+  color: var(--md3-on-surface-variant);
+}
+
+/* =========================================================
+   Riwayat — kartu transaksi & filter
+   ========================================================= */
+
+.history-period-card {
+  border: 1px solid var(--md3-outline-variant);
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-surface-container-lowest);
+  box-shadow: none;
+}
+
+.transaction-card {
+  border: 0;
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-surface-container-lowest);
+  box-shadow: var(--md3-elevation-1);
+}
+
+.transaction-card:hover {
+  transform: none;
+  border-color: transparent;
+  box-shadow: var(--md3-elevation-2);
+}
+
+.transaction-card h4 {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.transaction-card p {
+  color: var(--md3-on-surface-variant);
+  font-weight: 400;
+}
+
+.transaction-card-header .transaction-header-actions > strong {
+  color: var(--md3-on-primary-container);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* =========================================================
+   Modal / dialog M3 — radius 28, surface-container-high
+   ========================================================= */
+
+.modal-backdrop {
+  background: var(--md3-scrim);
+}
+
+.payment-modal,
+.product-modal,
+.receipt-modal,
+.stock-batch-modal,
+.transaction-detail-modal,
+.variant-modal,
+.variant-picker-modal,
+.cash-flow-modal,
+.close-cashier-modal,
+.cancel-modal {
+  background: var(--md3-surface-container-high);
+  border: 0;
+  border-radius: var(--md3-shape-xl);
+  box-shadow: var(--md3-elevation-3);
+}
+
+.payment-modal {
+  padding: 24px;
+}
+
+.modal-header h3 {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.modal-header p {
+  color: var(--md3-on-surface-variant);
+}
+
+/* Kotak total di modal bayar */
+.payment-total-box > div,
+.change-box {
+  border: 0;
+  border-radius: var(--md3-shape-md);
+  background: var(--md3-surface-container-highest);
+}
+
+.payment-total-box span,
+.change-box span {
+  color: var(--md3-on-surface-variant);
+  font-weight: 500;
+}
+
+.payment-total-box strong,
+.change-box strong {
+  color: var(--md3-on-surface);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.payment-grand-total {
+  background: var(--md3-primary-container) !important;
+  border-color: transparent !important;
+}
+
+.payment-grand-total strong {
+  color: var(--md3-on-primary-container);
+}
+
+/* Layar kunci (PIN) */
+.lock-screen {
+  background: var(--md3-surface);
+}
+
+.lock-card {
+  background: var(--md3-surface-container-high);
+  border: 0;
+  border-radius: var(--md3-shape-xl);
+  box-shadow: var(--md3-elevation-3);
+}
+
+.lock-card h1 {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.lock-card p {
+  color: var(--md3-on-surface-variant);
+}
+
+/* =========================================================
+   Pill & badge status M3 — tonal container
+   ========================================================= */
+
+.date-pill,
+.user-pill {
+  border: 0;
+  border-radius: var(--md3-shape-full);
+  background: var(--md3-surface-container-high);
+  color: var(--md3-on-surface-variant);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.status-pill {
+  background: var(--md3-surface-container-highest);
+  color: var(--md3-on-surface-variant);
+  font-weight: 500;
+}
+
+.connection-pill.online,
+.auto-sync-pill.active,
+.supabase-pill.connected,
+.sync-badge.synced {
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
+}
+
+.connection-pill.offline,
+.supabase-pill.failed,
+.sync-badge.failed {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.supabase-pill.checking,
+.auto-sync-pill.waiting,
+.sync-badge.pending {
+  background: var(--md3-tertiary-container);
+  color: var(--md3-on-tertiary-container);
+}
+
+.supabase-pill.idle {
+  background: var(--md3-surface-container-high);
+  color: var(--md3-on-surface-variant);
+}
+
+.sync-badge {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Kotak peringatan sinkronisasi */
+.sync-error-box {
+  border: 0;
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.sync-error-box strong {
+  color: var(--md3-on-error-container);
+}
+
+.sync-error-box p {
+  color: var(--md3-on-error-container);
+}
+
+.sync-warning-box {
+  border: 0;
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-tertiary-container);
+  color: var(--md3-on-tertiary-container);
+}
+
+/* =========================================================
+   Scan kamera — FAB M3 + panel
+   ========================================================= */
+
+.scan-open-button {
+  border: 0;
+  border-radius: var(--md3-shape-lg);
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
+  font-weight: 500;
+  box-shadow: var(--md3-elevation-1);
+}
+
+.scan-open-button.active {
+  background: var(--md3-primary);
+  color: var(--md3-on-primary);
+}
+
+.scan-panel {
+  background: var(--md3-surface-container-low);
+  border: 1px solid var(--md3-outline-variant);
+  border-radius: var(--md3-shape-lg);
+}
+
+.scan-stage {
+  border-radius: var(--md3-shape-lg);
+}
+
+.scan-toast {
+  background: var(--md3-inverse-surface);
+  color: var(--md3-inverse-on-surface);
+  border-radius: var(--md3-shape-sm);
+}
+
+.scan-status.is-error {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.scan-status.is-warning {
+  background: var(--md3-tertiary-container);
+  color: var(--md3-on-tertiary-container);
+}
+
+/* Foto produk: sudut ikut bentuk M3 */
+.product-photo-button,
+.product-photo {
+  border-radius: var(--md3-shape-md);
+}
+
+/* =========================================================
+   HP — navigation drawer modal + bar bawah M3
+   ========================================================= */
+
+@media (max-width: 900px) {
+  .sidebar {
+    background: var(--md3-surface-container-low);
+    border-radius: 0 0 var(--md3-shape-xl) var(--md3-shape-xl);
+    box-shadow: var(--md3-elevation-2);
+  }
+
+  .app-shell.is-mobile-sidebar-open .sidebar {
+    box-shadow: var(--md3-elevation-3);
+  }
+
+  .mobile-sidebar-backdrop {
+    background: var(--md3-scrim);
+  }
+
+  .mobile-menu-button {
+    border: 0;
+    border-radius: var(--md3-shape-full);
+    background: transparent;
+    color: var(--md3-on-surface-variant);
+  }
+
+  .topbar {
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .cart-summary,
+  .cashier-summary,
+  .cart-summary-sticky,
+  .cart-total-box {
+    background: var(--md3-surface-container) !important;
+    border-top: 1px solid var(--md3-outline-variant) !important;
+    box-shadow: var(--md3-elevation-2) !important;
+  }
+
+  .modal-actions,
+  .payment-actions {
+    background: var(--md3-surface-container-high) !important;
+  }
+}
+
+/* =========================================================
+   Struk: JANGAN disentuh tema ini (tetap seperti semula
+   supaya hasil print di kasir tidak berubah).
+   ========================================================= */
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+}
