@@ -36,7 +36,7 @@
 @import "./components/scan-camera.css";
 /* --- Rapikan UI HP & tablet (paling akhir) --- */
 @import "./responsive-rapi.css";
-
-/* --- Tema Material You (Material Design 3) — PALING BAWAH,
-       menimpa semua tema di atas. Visual saja. --- */
+/* --- Tema Material You (Material Design 3) — dari main produksi --- */
 @import "./theme-material-you.css";
+/* --- UI dashboard prototipe (lapisan tampilan paling akhir, preview) --- */
+@import "./pages/dashboard-prototype.css";

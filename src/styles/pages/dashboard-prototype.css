@@ -1,0 +1,335 @@
+/* =========================================================
+   TTM POS — UI dashboard prototipe (lapisan tampilan)
+   Palet ice-blue/cyan/navy dari prototipe yang disetujui Galang.
+   File ini hanya mengatur tampilan; logika dan data tidak berubah.
+========================================================= */
+
+:root {
+  --ttm-bg: #e9f1f5;
+  --ttm-bg-soft: #dcebf1;
+  --ttm-surface: #ffffff;
+  --ttm-surface-soft: #f2f8fa;
+  --ttm-surface-muted: #e6f0f5;
+  --ttm-text: #0d2233;
+  --ttm-text-soft: #24465c;
+  --ttm-muted: #5b7484;
+  --ttm-muted-soft: #8fb2c6;
+  --ttm-border: #d7e5ec;
+  --ttm-border-soft: rgba(2, 132, 199, 0.16);
+  --ttm-border-strong: #b9d2df;
+  --ttm-primary: #0284c7;
+  --ttm-primary-hover: #0369a1;
+  --ttm-primary-dark: #075985;
+  --ttm-primary-soft: #e0f2fe;
+  --ttm-success: #059669;
+  --ttm-success-dark: #065f46;
+  --ttm-success-soft: #d1fae5;
+  --ttm-warning: #d97706;
+  --ttm-warning-dark: #92400e;
+  --ttm-warning-soft: #fef3c7;
+  --ttm-danger: #dc2626;
+  --ttm-danger-dark: #991b1b;
+  --ttm-danger-soft: #fee2e2;
+  --ttm-shadow-xs: 0 3px 12px rgba(8, 47, 73, 0.08);
+  --ttm-shadow-sm: 0 10px 30px rgba(8, 47, 73, 0.1), 0 2px 6px rgba(8, 47, 73, 0.06);
+  --ttm-shadow-md: 0 18px 44px rgba(8, 47, 73, 0.14);
+}
+
+body {
+  background:
+    radial-gradient(circle at 8% -10%, rgba(6, 182, 212, 0.2), transparent 34rem),
+    radial-gradient(circle at 100% 0%, rgba(2, 132, 199, 0.16), transparent 30rem),
+    linear-gradient(145deg, #f4fafc 0%, var(--ttm-bg) 52%, var(--ttm-bg-soft) 100%);
+}
+
+.sidebar {
+  background:
+    radial-gradient(circle at top left, rgba(6, 182, 212, 0.28), transparent 22rem),
+    linear-gradient(180deg, #0a1f30 0%, #0f2c42 100%);
+}
+
+.brand {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(143, 178, 198, 0.22);
+}
+
+.brand-logo {
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  box-shadow: 0 14px 34px rgba(6, 182, 212, 0.28);
+}
+
+.brand p {
+  color: #8fb2c6;
+}
+
+.menu-item {
+  color: #c7dfec;
+}
+
+.menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(143, 178, 198, 0.2);
+}
+
+.menu-item.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow: 0 16px 34px rgba(2, 132, 199, 0.32);
+}
+
+.topbar,
+.page-card {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(2, 132, 199, 0.14);
+  box-shadow: var(--ttm-shadow-sm);
+}
+
+.eyebrow,
+.cashier-eyebrow {
+  color: var(--ttm-primary);
+}
+
+.dashboard-summary > div,
+.reports-summary > div,
+.products-summary > div,
+.inventory-summary > div,
+.history-summary > div {
+  background: linear-gradient(145deg, #ffffff, #f2f8fa);
+  border: 1px solid var(--ttm-border);
+  box-shadow: var(--ttm-shadow-xs);
+}
+
+.dashboard-summary > div:nth-child(4n + 1)::after { background: rgba(2, 132, 199, 0.1); }
+.dashboard-summary > div:nth-child(4n + 2)::after { background: rgba(5, 150, 105, 0.1); }
+.dashboard-summary > div:nth-child(4n + 3)::after { background: rgba(217, 119, 6, 0.12); }
+.dashboard-summary > div:nth-child(4n + 4)::after { background: rgba(6, 182, 212, 0.12); }
+
+.dashboard-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.dashboard-insight-card {
+  min-width: 0;
+  padding: 20px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--ttm-border);
+  box-shadow: var(--ttm-shadow-xs);
+}
+
+.dashboard-sales-chart {
+  height: 230px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(6px, 1.4vw, 16px);
+  align-items: end;
+  padding: 8px 4px 0;
+  border-bottom: 1px solid var(--ttm-border);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent 54px,
+    rgba(2, 132, 199, 0.07) 55px
+  );
+}
+
+.dashboard-sales-day {
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  grid-template-rows: 24px minmax(0, 1fr) 28px;
+  gap: 6px;
+  align-items: end;
+  text-align: center;
+}
+
+.dashboard-sales-value {
+  overflow: hidden;
+  color: var(--ttm-muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-sales-track {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.dashboard-sales-bar {
+  width: min(44px, 78%);
+  min-height: 4px;
+  border-radius: 12px 12px 4px 4px;
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  box-shadow: 0 10px 22px rgba(2, 132, 199, 0.2);
+  transition: height 240ms ease;
+}
+
+.dashboard-sales-day.is-today .dashboard-sales-bar {
+  background: linear-gradient(180deg, #22d3ee, #059669);
+}
+
+.dashboard-sales-label {
+  color: var(--ttm-muted);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: capitalize;
+}
+
+.dashboard-sales-day.is-today .dashboard-sales-label {
+  color: var(--ttm-primary-dark);
+}
+
+.dashboard-stock-health {
+  min-height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 3vw, 34px);
+}
+
+.dashboard-stock-donut {
+  width: clamp(150px, 16vw, 190px);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: var(--ttm-shadow-xs);
+}
+
+.dashboard-stock-donut > div {
+  width: 68%;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.dashboard-stock-donut strong {
+  color: var(--ttm-text);
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+
+.dashboard-stock-donut span {
+  color: var(--ttm-muted);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.dashboard-stock-legend {
+  min-width: 150px;
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-stock-legend > div {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  color: var(--ttm-text-soft);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.dashboard-stock-legend span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.dashboard-stock-legend .is-healthy { background: #059669; }
+.dashboard-stock-legend .is-low { background: #d97706; }
+.dashboard-stock-legend .is-empty { background: #dc2626; }
+
+.dashboard-section,
+.cashier-header-card,
+.cashier-products-panel,
+.cashier-cart-panel,
+.products-section,
+.inventory-section,
+.reports-section,
+.history-section,
+.settings-section {
+  border-color: var(--ttm-border);
+  box-shadow: var(--ttm-shadow-xs);
+}
+
+.cashier-search-row input:focus,
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--ttm-primary);
+  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.14);
+  outline: none;
+}
+
+.product-card {
+  border-color: var(--ttm-border);
+  background: linear-gradient(150deg, #ffffff, #f2f8fa);
+}
+
+.product-card:hover:not(:disabled) {
+  border-color: rgba(2, 132, 199, 0.42);
+  box-shadow: 0 14px 30px rgba(8, 47, 73, 0.1);
+}
+
+.cashier-category-tabs button.active,
+.report-filter-tabs button.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  border-color: transparent;
+}
+
+@media (max-width: 1100px) {
+  .dashboard-insights {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-insight-card {
+    padding: 16px;
+    border-radius: 24px;
+  }
+
+  .dashboard-sales-chart {
+    height: 205px;
+    gap: 5px;
+  }
+
+  .dashboard-sales-value {
+    font-size: 9px;
+  }
+
+  .dashboard-stock-health {
+    min-height: 0;
+    flex-direction: column;
+    padding-block: 8px;
+  }
+
+  .dashboard-stock-legend {
+    width: min(100%, 300px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sales-bar,
+  .menu-item,
+  .dashboard-summary > div {
+    transition: none;
+  }
+}
