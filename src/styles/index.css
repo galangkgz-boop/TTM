@@ -40,3 +40,6 @@
 @import "./theme-material-you.css";
 /* --- UI dashboard prototipe (lapisan tampilan paling akhir, preview) --- */
 @import "./pages/dashboard-prototype.css";
+
+/* --- Revisi layout penuh 17 Des 2026 (paling akhir) --- */
+@import "./pages/ui-revisi-penuh.css";
