@@ -1,0 +1,433 @@
+/* TTM POS — Revisi layout penuh 17 Des 2026 (branch ui-revisi-penuh-20261217)
+   Hierarki & kontras sungguhan, bukan sekadar ganti warna.
+   Hanya tampilan: logika transaksi, Supabase, PIN, FIFO tidak disentuh. */
+:root{
+  --rv-ink:#0a1e30; --rv-ink2:#33536b; --rv-muted:#5d7689;
+  --rv-line:#c3d6e2; --rv-line2:#9fbccc;
+  --rv-navy:#0b2a44; --rv-navy2:#0e3a5c; --rv-blue:#0277bd; --rv-cyan:#06a8c9;
+  --rv-green:#047857; --rv-amber:#b45309; --rv-red:#b91c1c;
+  --rv-card:#fff; --rv-soft:#eef5f9;
+  --rv-shadow:0 2px 6px rgba(8,47,73,.08),0 14px 34px rgba(8,47,73,.10);
+  --rv-r:18px;
+}
+body{background:linear-gradient(160deg,#e7f0f6,#dbe9f1 60%,#d2e3ee);color:var(--rv-ink)}
+
+/* ---------- kerangka ---------- */
+.app-shell{gap:0}
+.sidebar{width:236px;padding:18px 14px;background:linear-gradient(180deg,#082138,#0b2f4d 55%,#0a2742);box-shadow:4px 0 24px rgba(8,33,56,.25)}
+.brand{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:12px}
+.brand h1{color:#fff;font-size:17px}.brand p{color:#9fc6dd}
+.menu-list{gap:6px;margin-top:16px}
+.menu-item{min-height:50px;padding:12px 14px;border-radius:13px;font-size:15.5px;font-weight:600;color:#cfe5f2;border:1px solid transparent;text-align:left}
+.menu-item:hover{background:rgba(255,255,255,.10);color:#fff}
+.menu-item.active{background:#fff;color:var(--rv-navy);border-color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.28)}
+.nav-badge{background:var(--rv-amber);color:#fff;border-radius:999px;padding:1px 8px}
+.main-content{padding:16px 20px 28px;min-width:0}
+.topbar{position:sticky;top:12px;z-index:40;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:16px;background:rgba(255,255,255,.96);border:1px solid var(--rv-line);box-shadow:var(--rv-shadow)}
+.topbar h2{font-size:23px;color:var(--rv-ink);margin:0}
+.eyebrow{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--rv-blue);margin:0}
+.topbar-status-group{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.topbar-status-group .status-pill:first-of-type{display:none} /* "POS Online" dobel dgn pill koneksi */
+.date-pill,.connection-pill,.supabase-pill,.auto-sync-pill,.status-pill{font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid var(--rv-line);background:var(--rv-soft);color:var(--rv-ink2)}
+.connection-pill.online,.auto-sync-pill.active{background:#d1fae5;border-color:#6ee7b7;color:#065f46}
+.lock-button{min-height:38px;padding:8px 16px;border-radius:11px;font-weight:800;background:var(--rv-navy);color:#fff;border:0;cursor:pointer}
+.page-card{background:transparent;border:0;box-shadow:none;padding:18px 0 0}
+
+/* tombol umum: besar untuk kasir */
+.primary-action-button,.finish-button{min-height:50px;padding:12px 22px;border-radius:13px;font-size:15.5px;font-weight:800;background:linear-gradient(135deg,var(--rv-blue),var(--rv-cyan));color:#fff;border:0;box-shadow:0 8px 20px rgba(2,119,189,.32);cursor:pointer}
+.secondary-button{min-height:46px;padding:10px 18px;border-radius:13px;font-size:15px;font-weight:700;background:#fff;color:var(--rv-navy);border:1.5px solid var(--rv-line2);cursor:pointer}
+.danger-button{min-height:46px;padding:10px 18px;border-radius:13px;font-weight:800;background:#fee2e2;color:var(--rv-red);border:1.5px solid #fca5a5;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{border:1.5px solid var(--rv-line2);border-radius:12px;color:var(--rv-ink);background:#fff}
+input:focus,select:focus,textarea:focus{outline:3px solid rgba(6,168,201,.35);border-color:var(--rv-blue)}
+
+/* ---------- dashboard ---------- */
+.dashboard-page{display:flex;flex-direction:column;gap:16px}
+.dashboard-hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px}
+.cashier-command-panel{background:linear-gradient(135deg,var(--rv-navy),var(--rv-navy2) 60%,#0d4a73);color:#fff;border-radius:var(--rv-r);padding:20px 22px;box-shadow:var(--rv-shadow);display:flex;flex-direction:column;gap:14px;justify-content:center}
+.cashier-command-panel span{font-size:11.5px;letter-spacing:.14em;font-weight:800;text-transform:uppercase;color:#8fd3f2}
+.cashier-command-panel strong{display:block;font-size:31px;line-height:1.15;margin:4px 0}
+.cashier-command-panel p{margin:0;color:#c7e2f1;font-size:14.5px}
+.cashier-command-actions{display:flex;flex-wrap:wrap;gap:9px}
+.cashier-command-actions .primary-action-button{background:linear-gradient(135deg,#059669,#10b981);box-shadow:0 8px 20px rgba(5,150,105,.4)}
+.cashier-command-actions .secondary-button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.4)}
+.cashier-command-actions .danger-button{background:rgba(185,28,28,.25);color:#fecaca;border-color:rgba(252,165,165,.55)}
+.cashier-today-panel{background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);padding:18px 22px;box-shadow:var(--rv-shadow)}
+.cashier-today-panel-header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.cashier-today-panel-header span{font-size:11.5px;letter-spacing:.12em;font-weight:800;text-transform:uppercase;color:var(--rv-muted)}
+.cashier-today-panel-header strong{display:block;font-size:32px;color:var(--rv-ink);margin:3px 0}
+.cashier-today-panel-header p{margin:0;color:var(--rv-muted);font-size:13.5px}
+.cashier-today-status{font-weight:800;font-size:13px;padding:6px 13px;border-radius:999px}
+.cashier-today-status.open{background:#d1fae5;color:#065f46}.cashier-today-status.closed{background:#fee2e2;color:var(--rv-red)}
+.cashier-today-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;margin-top:14px;padding-top:14px;border-top:1.5px dashed var(--rv-line)}
+.cashier-today-metrics span{display:block;font-size:12px;font-weight:700;color:var(--rv-muted);text-transform:uppercase;letter-spacing:.05em}
+.cashier-today-metrics strong{font-size:16.5px;color:var(--rv-ink)}
+
+.dashboard-summary-primary{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0}
+.dashboard-summary-primary>div{background:var(--rv-card);border:1px solid var(--rv-line);border-top:5px solid var(--rv-blue);border-radius:var(--rv-r);padding:18px 20px;box-shadow:var(--rv-shadow)}
+.dashboard-summary-primary>div:nth-child(2){border-top-color:#059669}
+.dashboard-summary-primary>div:nth-child(3){border-top-color:#7c3aed}
+.dashboard-summary-primary span{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--rv-muted)}
+.dashboard-summary-primary strong{display:block;font-size:29px;line-height:1.2;color:var(--rv-ink);margin:5px 0 3px}
+.dashboard-summary-primary small{color:var(--rv-ink2);font-size:13.5px}
+.dashboard-summary-primary .kpi-hero{background:linear-gradient(135deg,var(--rv-blue),#0369a1 55%,var(--rv-navy2));border:0}
+.dashboard-summary-primary .kpi-hero span{color:#bfe6f7}
+.dashboard-summary-primary .kpi-hero strong{color:#fff;font-size:34px}
+.dashboard-summary-primary .kpi-hero small{color:#d7eef9}
+.dashboard-summary-primary .kpi-alert{border-top-color:var(--rv-amber);background:#fffbeb}
+.dashboard-summary-primary .kpi-alert strong{color:var(--rv-amber)}
+
+.dashboard-insights{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.8fr);gap:16px;margin:0}
+.dashboard-insight-card,.dashboard-section{background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);padding:18px 20px;box-shadow:var(--rv-shadow)}
+.section-title h4{font-size:17.5px;color:var(--rv-ink);margin:0}
+.section-title p{color:var(--rv-muted);font-size:13.5px;margin:3px 0 0}
+.dashboard-sales-chart{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;margin-top:16px}
+.dashboard-sales-day{display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.dashboard-sales-value{font-size:12.5px;font-weight:800;color:var(--rv-ink2)}
+.dashboard-sales-track{width:100%;max-width:54px;flex:1;display:flex;align-items:flex-end;background:var(--rv-soft);border-radius:10px 10px 4px 4px;overflow:hidden}
+.dashboard-sales-bar{width:100%;background:linear-gradient(180deg,#38bdf8,var(--rv-blue));border-radius:10px 10px 0 0;min-height:4px}
+.dashboard-sales-day.is-today .dashboard-sales-bar{background:linear-gradient(180deg,#34d399,#047857)}
+.dashboard-sales-day.is-today .dashboard-sales-label{color:var(--rv-green);font-weight:900}
+.dashboard-sales-label{font-size:13px;font-weight:700;color:var(--rv-muted)}
+.dashboard-stock-health{display:flex;align-items:center;gap:22px;margin-top:16px}
+.dashboard-stock-donut{width:152px;height:152px;border-radius:50%;display:grid;place-items:center;flex:none}
+.dashboard-stock-donut>div{width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-content:center;text-align:center}
+.dashboard-stock-donut strong{font-size:27px;color:var(--rv-ink)}
+.dashboard-stock-donut span{font-size:12.5px;color:var(--rv-muted);font-weight:700}
+.dashboard-stock-legend{display:flex;flex-direction:column;gap:11px;font-size:15px;color:var(--rv-ink2);flex:1}
+.dashboard-stock-legend>div{display:flex;align-items:center;gap:9px}
+.dashboard-stock-legend i,.dashboard-stock-legend span[class^="is-"]{width:14px;height:14px;border-radius:4px;display:inline-block}
+.dashboard-stock-legend .is-healthy{background:#059669}.dashboard-stock-legend .is-low{background:#d97706}.dashboard-stock-legend .is-empty{background:#dc2626}
+.dashboard-stock-legend strong{margin-left:auto;font-size:17px;color:var(--rv-ink)}
+
+.dashboard-summary-secondary{display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);box-shadow:var(--rv-shadow);overflow:hidden;margin:0}
+.dashboard-summary-secondary>div{padding:14px 18px;border-left:1px solid var(--rv-line)}
+.dashboard-summary-secondary>div:first-child{border-left:0}
+.dashboard-summary-secondary span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--rv-muted)}
+.dashboard-summary-secondary strong{display:block;font-size:19px;color:var(--rv-ink);margin-top:3px}
+.dashboard-summary-secondary small{color:var(--rv-muted);font-size:12.5px}
+
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dashboard-list{display:flex;flex-direction:column;margin-top:8px}
+.dashboard-list-item{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 4px;border-bottom:1px solid #e3edf3}
+.dashboard-list-item:last-child{border-bottom:0}
+.dashboard-list-item strong{color:var(--rv-ink);font-size:15px}
+.dashboard-list-item p{margin:2px 0 0;color:var(--rv-muted);font-size:13px}
+.dashboard-list-item>span{font-weight:800;color:var(--rv-navy);background:var(--rv-soft);border:1px solid var(--rv-line);padding:5px 12px;border-radius:999px;white-space:nowrap}
+.sync-warning-box{display:flex;justify-content:space-between;gap:14px;align-items:center;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:var(--rv-r);padding:16px 20px;color:#78350f}
+
+/* ---------- tabel bersama ---------- */
+.dashboard-table-wrap,.products-table-wrap,.inventory-table-wrap,.reports-table-wrap{background:var(--rv-card);border:1px solid var(--rv-line);border-radius:14px;overflow:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+thead th{background:var(--rv-navy);color:#fff;text-align:left;padding:12px 14px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+tbody td{padding:12px 14px;border-bottom:1px solid #e3edf3;color:var(--rv-ink2);vertical-align:middle}
+tbody tr:nth-child(even){background:#f4f9fc}
+tbody tr:hover{background:#e8f3fa}
+tbody td strong{color:var(--rv-ink)}
+.empty-state{padding:26px;text-align:center;color:var(--rv-muted);font-size:15px;background:var(--rv-soft);border:1.5px dashed var(--rv-line2);border-radius:14px;margin-top:12px}
+
+/* ---------- ringkasan halaman lain ---------- */
+.products-summary,.inventory-summary,.history-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:0 0 16px}
+.products-summary>div,.inventory-summary>div,.history-summary>div{background:var(--rv-card);border:1px solid var(--rv-line);border-top:5px solid var(--rv-blue);border-radius:var(--rv-r);padding:16px 20px;box-shadow:var(--rv-shadow)}
+.products-summary>div:first-child,.inventory-summary>div:first-child,.history-summary>div:first-child{background:linear-gradient(135deg,var(--rv-blue),var(--rv-navy2));border:0}
+.products-summary span,.inventory-summary span,.history-summary span{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--rv-muted)}
+.products-summary>div:first-child span,.inventory-summary>div:first-child span,.history-summary>div:first-child span{color:#bfe6f7}
+.products-summary strong,.inventory-summary strong,.history-summary strong{display:block;font-size:27px;color:var(--rv-ink);margin-top:4px}
+.products-summary>div:first-child strong,.inventory-summary>div:first-child strong,.history-summary>div:first-child strong{color:#fff}
+.products-header,.reports-header,.settings-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.products-header h3,.reports-header h3,.settings-header h3,.cashier-header-card h3{font-size:24px;color:var(--rv-ink);margin:0}
+.muted{color:var(--rv-muted)}
+.products-sticky-tools,.history-period-card{background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);padding:14px 16px;box-shadow:var(--rv-shadow);margin-bottom:16px}
+.products-search-box input{min-height:52px;font-size:16.5px;padding:12px 16px;width:100%}
+.inventory-section,.reports-section,.settings-section{background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);padding:18px 20px;box-shadow:var(--rv-shadow);margin-bottom:16px}
+.inventory-section .inventory-table-wrap,.reports-section .reports-table-wrap{border:0;box-shadow:none;margin-top:10px}
+
+/* laporan: 4 utama besar, 8 sisanya ringkas */
+.reports-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.reports-summary>div{background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);padding:14px 18px;box-shadow:var(--rv-shadow)}
+.reports-summary span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--rv-muted)}
+.reports-summary strong{display:block;font-size:18px;color:var(--rv-ink);margin-top:3px}
+.reports-summary>div:nth-child(-n+4){border-top:5px solid var(--rv-blue);padding:18px 20px}
+.reports-summary>div:nth-child(-n+4) strong{font-size:28px}
+.reports-summary>div:first-child{background:linear-gradient(135deg,var(--rv-blue),var(--rv-navy2));border:0}
+.reports-summary>div:first-child span{color:#bfe6f7}.reports-summary>div:first-child strong{color:#fff}
+.reports-summary>div:nth-child(2){border-top-color:#059669}
+.report-filter-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.report-filter-tabs button{min-height:44px;padding:9px 18px;border-radius:999px;font-weight:700;background:#fff;border:1.5px solid var(--rv-line2);color:var(--rv-ink2);cursor:pointer}
+.report-filter-tabs button.active{background:var(--rv-navy);color:#fff;border-color:var(--rv-navy)}
+
+/* riwayat */
+.history-filter{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.history-filter button,.history-filter select,.history-filter input{min-height:46px;padding:9px 16px;border-radius:12px;font-weight:700}
+.transaction-list{display:flex;flex-direction:column;gap:12px}
+.transaction-card{background:var(--rv-card);border:1px solid var(--rv-line);border-left:6px solid var(--rv-blue);border-radius:14px;padding:15px 18px;box-shadow:var(--rv-shadow)}
+.transaction-card-header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.transaction-card-header strong{color:var(--rv-ink);font-size:16px}
+.transaction-payment{font-weight:800;color:var(--rv-navy)}
+
+/* ---------- kasir ---------- */
+.cashier-header-card{display:flex;justify-content:space-between;align-items:center;gap:14px;background:linear-gradient(135deg,var(--rv-navy),var(--rv-navy2));color:#fff;border-radius:var(--rv-r);padding:16px 22px;box-shadow:var(--rv-shadow);margin-bottom:16px}
+.cashier-header-card h3{color:#fff}.cashier-eyebrow{color:#8fd3f2;font-size:11px;letter-spacing:.14em;font-weight:800;margin:0}
+.cashier-header-card p{color:#c7e2f1;margin:3px 0 0}
+.cashier-total-card{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:10px 20px;text-align:right}
+.cashier-total-card span{display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#bfe6f7}
+.cashier-total-card strong{font-size:27px;color:#fff}
+.cashier-cart-panel{position:sticky;top:92px;background:var(--rv-card);border:1px solid var(--rv-line);border-radius:var(--rv-r);box-shadow:var(--rv-shadow);overflow:hidden;display:flex;flex-direction:column;max-height:calc(100vh - 112px)}
+.cart-header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--rv-navy);color:#fff;padding:15px 19px}
+.cart-header h3{margin:0;font-size:19px}.cart-header p{margin:2px 0 0;color:#bfe6f7;font-size:13px}
+.cart-clear-button{min-height:42px;padding:8px 15px;border-radius:11px;font-weight:800;background:rgba(185,28,28,.3);color:#fecaca;border:1px solid rgba(252,165,165,.6);cursor:pointer}
+.cart-items-scroll{overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.cart-item{border:1.5px solid var(--rv-line);border-radius:14px;padding:11px 13px;background:#fbfdff}
+.cart-item h4{margin:0;font-size:14.5px;color:var(--rv-ink)}
+.cart-qty-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cart-qty-row button{width:44px;height:44px;border-radius:12px;font-size:19px;font-weight:900;background:var(--rv-soft);border:1.5px solid var(--rv-line2);color:var(--rv-navy);cursor:pointer}
+.empty-cart{padding:30px 10px;text-align:center;color:var(--rv-muted);font-size:15px}
+.cart-summary-sticky{border-top:2px dashed var(--rv-line);padding:15px 19px;background:var(--rv-soft)}
+.cart-summary-line{display:flex;justify-content:space-between;font-size:15.5px;color:var(--rv-ink2);padding:3px 0}
+.cart-summary-line strong{color:var(--rv-ink);font-size:18px}
+.finish-button{width:100%;min-height:58px;font-size:17px;background:linear-gradient(135deg,#059669,#047857);box-shadow:0 10px 24px rgba(5,150,105,.38);margin-top:10px}
+
+/* ---------- responsif ---------- */
+@media (max-width:1180px){
+  .dashboard-summary-primary{grid-template-columns:repeat(2,1fr)}
+  .dashboard-summary-secondary{grid-template-columns:repeat(3,1fr)}
+  .dashboard-summary-secondary>div{border-top:1px solid var(--rv-line)}
+  .reports-summary{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:900px){
+  .dashboard-hero-grid,.dashboard-insights,.dashboard-grid{grid-template-columns:1fr}
+  .cashier-cart-panel{position:static;max-height:none}
+  .main-content{padding:12px 12px 24px}
+  .topbar{top:8px}
+  .date-pill{display:none}
+}
+@media (max-width:640px){
+  .dashboard-summary-primary{grid-template-columns:1fr 1fr;gap:11px}
+  .dashboard-summary-primary strong{font-size:22px}
+  .dashboard-summary-primary .kpi-hero{grid-column:1/-1}
+  .dashboard-summary-primary .kpi-hero strong{font-size:29px}
+  .dashboard-summary-secondary{grid-template-columns:1fr 1fr}
+  .cashier-today-metrics{grid-template-columns:repeat(2,1fr)}
+  .dashboard-sales-chart{height:150px;gap:6px}
+  .dashboard-stock-health{gap:14px}.dashboard-stock-donut{width:118px;height:118px}
+  .dashboard-stock-donut>div{width:80px;height:80px}
+  .reports-summary{grid-template-columns:1fr 1fr;gap:11px}
+  .reports-summary>div:nth-child(-n+4) strong{font-size:21px}
+  .cashier-command-actions>*{flex:1 1 42%}
+}
+
+/* perbaikan hasil inspeksi screenshot harness */
+.cashier-command-panel{align-items:flex-start;text-align:left}
+.cashier-command-panel strong{color:#fff}
+.cashier-command-panel>div:first-child span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#bfe6f7;padding:5px 12px;border-radius:999px}
+.cart-header h3{color:#fff}
+.dashboard-summary>div::after,.reports-summary>div::after,.products-summary>div::after,.inventory-summary>div::after,.history-summary>div::after{display:none}
+.topbar-status-group>.status-pill:nth-child(5){display:none}
+.cashier-closed-alert{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:13px 18px;margin-bottom:16px;color:#78350f}
+.empty-state{background:var(--rv-soft)!important;border:1.5px dashed var(--rv-line2)!important;color:var(--rv-muted)!important;padding:22px!important}
+.reports-summary>div{min-height:0}
+.reports-summary>div:nth-child(n+5){padding:11px 18px}
+
+.products-summary,.inventory-summary,.history-summary{align-items:start}
+
+/* ---------- kasir: area produk kembali seperti awal (17 Des 2026 malam) ----------
+   Permintaan Galang: area yang dikotaki (pencarian/scan, chip kategori, grid
+   kartu produk) dibiarkan seperti awal, tanpa warna-warni revisi. Override
+   revisi untuk panel/cari/scan/chip/grid/kartu produk dihapus di atas, jadi
+   gaya produksi (cashier.css + Material You + dashboard-prototype) berlaku
+   lagi persis. Satu pengecualian sesuai kata Galang "gausah dikasih warna
+   warni": kotak inisial fallback foto yang gagal dimuat dibuat satu warna
+   tenang, bukan palet warna-warni per produk. Foto produk asli tidak berubah. */
+.cashier-products-panel .product-photo-fallback{background:#dbe7ef!important;color:#0b2a44;text-shadow:none}
+
+/* ---------- transisi pindah halaman smooth ----------
+   View Transitions API ter-scope ke .page-card: sidebar/topbar diam, isi
+   halaman fade+slide halus. Browser tanpa VT memakai animasi mount CSS
+   (section di-key per halaman di App.jsx). Hormati prefers-reduced-motion. */
+.page-card{view-transition-name:ttm-page}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-old(ttm-page){animation:ttm-page-out 150ms ease-in both}
+::view-transition-new(ttm-page){animation:ttm-page-in 260ms cubic-bezier(.22,.61,.36,1) both}
+@keyframes ttm-page-out{to{opacity:0;transform:translateY(-6px)}}
+@keyframes ttm-page-in{from{opacity:0;transform:translateY(10px)}}
+@supports not (view-transition-name:ttm-page){
+  .page-card{animation:ttm-page-in 260ms cubic-bezier(.22,.61,.36,1)}
+}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-old(ttm-page),::view-transition-new(ttm-page){animation:none}
+  .page-card{animation:none}
+}
+
+/* ---------- sidebar gaya reel inventaris + tema gelap/terang ---------- */
+.sidebar{width:212px;flex:0 0 212px;padding:16px 12px;background:var(--rv-card);border-right:1px solid var(--rv-line);box-shadow:none;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{background:transparent;border:0;padding:4px 6px 14px}
+.brand h1{color:var(--rv-ink);font-size:15.5px;line-height:1.2}.brand p{color:var(--rv-muted);font-size:12px}
+.sidebar-search{display:flex;align-items:center;gap:8px;background:var(--rv-soft);border:1px solid var(--rv-line);border-radius:11px;padding:0 11px;min-height:42px;color:var(--rv-muted)}
+.sidebar-search input{border:0;background:transparent;outline:0;width:100%;font-size:14px;padding:0;color:var(--rv-ink)}
+.sidebar-search input:focus{outline:0;border:0}
+.menu-list{margin-top:14px;display:flex;flex-direction:column;gap:16px;flex:1}
+.menu-group{display:flex;flex-direction:column;gap:3px}
+.menu-group-label{margin:0 10px 5px;font-size:10.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--rv-muted)}
+.menu-item{display:flex;align-items:center;gap:11px;min-height:42px;padding:9px 11px;border-radius:11px;font-size:14.5px;font-weight:650;color:var(--rv-ink2);background:transparent}
+.menu-item svg{flex:none}.menu-item span{flex:1}
+.menu-item:hover{background:var(--rv-soft);color:var(--rv-ink)}
+.menu-item.active{background:var(--rv-navy);color:#fff;box-shadow:0 6px 16px rgba(11,42,68,.25)}
+.sidebar-empty{color:var(--rv-muted);font-size:13.5px;padding:8px 10px}
+.sidebar-footer{border-top:1px solid var(--rv-line);padding-top:13px;margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.sidebar-profile{display:flex;align-items:center;gap:10px;padding:2px 6px;min-width:0}
+.profile-avatar{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--rv-navy);color:#fff;font-weight:850}
+.profile-text{display:flex;flex-direction:column;min-width:0}.profile-text strong{font-size:14px;color:var(--rv-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.profile-text small{color:var(--rv-muted);font-size:12px;text-transform:capitalize}
+.theme-toggle{display:flex;align-items:center;justify-content:center;gap:9px;min-height:42px;border-radius:11px;border:1px solid var(--rv-line);background:var(--rv-soft);color:var(--rv-ink);font-weight:750;cursor:pointer}
+.theme-toggle:hover{border-color:var(--rv-line2)}
+
+/* mode gelap: permukaan netral, area produk kasir tetap tanpa warna-warni */
+html[data-theme="dark"]{color-scheme:dark;--rv-ink:#e8f1f7;--rv-ink2:#c3d5e2;--rv-muted:#93aabd;--rv-line:#2b4356;--rv-line2:#3d5a70;--rv-card:#122635;--rv-soft:#1a3245;--rv-shadow:0 2px 6px rgba(0,0,0,.25),0 14px 34px rgba(0,0,0,.3)}
+html[data-theme="dark"] body{background:linear-gradient(160deg,#0a1a28,#0d2233 60%,#0a1d2c);color:var(--rv-ink)}
+html[data-theme="dark"] .topbar{background:rgba(18,38,53,.96)}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#0e2233;color:var(--rv-ink)}
+html[data-theme="dark"] .secondary-button,html[data-theme="dark"] .report-filter-tabs button{background:var(--rv-card);color:var(--rv-ink)}
+html[data-theme="dark"] tbody tr:nth-child(even){background:#162e40}html[data-theme="dark"] tbody tr:hover{background:#1c3a50}
+html[data-theme="dark"] tbody td,html[data-theme="dark"] .dashboard-list-item{border-bottom-color:#244155}
+html[data-theme="dark"] .dashboard-stock-donut>div{background:var(--rv-card)}
+html[data-theme="dark"] .cart-item{background:#162e40}
+html[data-theme="dark"] .cashier-products-panel,html[data-theme="dark"] .product-card{background:var(--rv-card)!important;color:var(--rv-ink);border-color:var(--rv-line)}
+html[data-theme="dark"] .product-card h4,html[data-theme="dark"] .product-card strong,html[data-theme="dark"] .product-card-content strong{color:var(--rv-ink)}
+html[data-theme="dark"] .cashier-products-panel .product-photo-fallback{background:#244155!important;color:#e8f1f7}
+html[data-theme="dark"] .menu-item.active{background:#e8f1f7;color:#0b2a44}
+html[data-theme="dark"] .profile-avatar{background:#e8f1f7;color:#0b2a44}
+
+/* transisi lingkaran tema: root lama diam, root baru membesar dari tombol */
+html.theme-transitioning::view-transition-old(root){animation:none;z-index:1}
+html.theme-transitioning::view-transition-new(root){animation:none;z-index:2}
+@media (prefers-reduced-motion:reduce){html.theme-transitioning::view-transition-old(root),html.theme-transitioning::view-transition-new(root){animation:none}}
+@media (max-width:900px){.sidebar{width:248px;flex-basis:248px}}
+.sidebar .menu-list{gap:12px}.sidebar .menu-item{min-height:42px!important;height:42px;padding:8px 11px!important;margin:0!important}
+.sidebar .menu-group{gap:2px}.sidebar-search input{background:transparent!important}
+html[data-theme="dark"] .eyebrow{color:#38bdf8}
+html[data-theme="dark"] .dashboard-summary-primary .kpi-alert{background:#3a2a12}
+html[data-theme="dark"] .dashboard-summary-primary .kpi-alert small{color:#fcd9a0}
+.sidebar .menu-list{display:flex!important;flex-direction:column;flex:1 1 auto;min-height:0;overflow-y:auto}
+.sidebar-footer{flex:none}
+.sidebar{height:100dvh!important;max-height:100dvh;box-sizing:border-box}
+
+/* ---------- sidebar rail ikon saja (17 Des 2026 malam) ----------
+   Permintaan Galang: huruf label menu & label grup dihapus, persis referensi
+   reel (rail ikon sempit + badge), nama menu muncul sebagai tooltip saat
+   hover/fokus. Mode gelap-terang lingkaran & area produk kasir tidak berubah. */
+@media (min-width:901px){
+  .app-shell{grid-template-columns:74px minmax(0,1fr)!important}
+}
+.sidebar.sidebar-rail{width:74px;flex:0 0 74px;padding:14px 10px;align-items:center;overflow:visible;z-index:90}
+.sidebar-rail .brand{padding:0 0 14px;display:grid;place-items:center;position:relative}
+.sidebar-rail .brand-logo{width:46px;height:46px;display:grid;place-items:center;border-radius:14px;font-size:13px;font-weight:900;letter-spacing:.04em;background:var(--rv-navy);color:#fff}
+.sidebar-rail .menu-list{width:100%;align-items:center;gap:14px;margin-top:2px;overflow:visible}
+.sidebar-rail .menu-group{width:100%;align-items:center;gap:6px;position:relative}
+.sidebar-rail .menu-group + .menu-group::before{content:"";width:30px;height:1px;background:var(--rv-line);margin:0 auto 8px}
+.sidebar-rail .menu-item{position:relative;width:48px;height:48px!important;min-height:48px!important;padding:0!important;margin:0!important;display:grid;place-items:center;border-radius:15px}
+.sidebar-rail .menu-item .nav-badge{position:absolute;top:-5px;right:-7px;min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:850;line-height:1;border:2px solid var(--rv-card)}
+.sidebar-rail .sidebar-footer{width:100%;align-items:center;gap:12px}
+.sidebar-rail .sidebar-profile{position:relative;padding:0;justify-content:center}
+.sidebar-rail .profile-avatar{width:42px;height:42px}
+.sidebar-rail .theme-toggle{position:relative;width:48px;height:48px;min-height:48px;padding:0;border-radius:15px}
+/* tooltip nama menu: pil gelap di kanan ikon, seperti referensi */
+.sidebar-rail [data-tooltip]::after{
+  content:attr(data-tooltip);
+  position:absolute;left:calc(100% + 16px);top:50%;transform:translate(4px,-50%);
+  background:#111827;color:#fff;font-size:13px;font-weight:700;line-height:1;
+  padding:8px 12px;border-radius:9px;white-space:nowrap;pointer-events:none;
+  opacity:0;visibility:hidden;transition:opacity .16s ease,transform .16s ease,visibility .16s;z-index:120;
+  box-shadow:0 8px 22px rgba(0,0,0,.28);
+}
+.sidebar-rail [data-tooltip]:hover::after,.sidebar-rail [data-tooltip]:focus-visible::after{
+  opacity:1;visibility:visible;transform:translate(0,-50%);
+}
+.sidebar-rail .brand[data-tooltip]::after{left:calc(100% + 12px)}
+.sidebar-rail .sidebar-profile[data-tooltip]::after{left:calc(100% + 16px)}
+@media (prefers-reduced-motion:reduce){.sidebar-rail [data-tooltip]::after{transition:none}}
+@media (max-height:660px){
+  .sidebar-rail .menu-item,.sidebar-rail .theme-toggle{width:42px;height:42px!important;min-height:42px!important}
+  .sidebar-rail .menu-list{gap:8px}.sidebar-rail .brand{padding-bottom:8px}
+}
+/* HP: drawer juga rail ikon, bukan panel lebar berlabel */
+@media (max-width:900px){
+  .sidebar.sidebar-rail{width:78px!important;flex-basis:78px;max-width:78px;padding:16px 10px!important;border-radius:0 24px 24px 0!important;background:var(--rv-card)!important;overflow:visible!important}
+  .sidebar-rail .brand{margin-bottom:6px!important;padding:0 0 12px!important}
+  .sidebar-rail .menu-list{gap:12px!important}
+  .sidebar-rail .menu-item{justify-content:center!important;color:var(--rv-ink2)!important;background:transparent!important}
+  .sidebar-rail .menu-item.active{background:var(--rv-navy)!important;color:#fff!important}
+  html[data-theme="dark"] .sidebar-rail .menu-item.active{background:#e8f1f7!important;color:#0b2a44!important}
+  .sidebar-rail .menu-item:hover{transform:none!important}
+}
+html[data-theme="dark"] .sidebar-rail .brand-logo{background:#e8f1f7;color:#0b2a44}
+@media (max-width:900px){.sidebar-rail .menu-item{border-radius:15px!important}}
+.sidebar-rail .menu-item{justify-content:center}
+
+/* ---------- kasir: kotak produk lebih besar + kontras gelap ----------
+   Permintaan Galang 17 Des 2026 21.30: desktop 6/7 kotak per baris.
+   Grid dibuat eksplisit supaya tidak kembali 10 kolom di layar lebar;
+   HP tetap 2 kolom agar nama, label, harga, dan stok mudah dibaca. */
+.cashier-product-grid{gap:10px!important}
+.cashier-product-grid .product-card{min-height:136px;padding:12px;gap:8px}
+.cashier-product-grid .product-card-content strong{max-width:calc(100% - 54px);font-size:13.5px;line-height:1.22}
+.cashier-product-grid .product-card.photo-tile .product-card-content strong{max-width:100%!important;font-size:13.5px!important}
+.cashier-product-grid .product-card-footer span{font-size:14.5px;line-height:1.15}
+.cashier-product-grid .product-card-footer small{min-width:30px;height:30px;font-size:12px}
+.cashier-product-grid .product-photo-tile{height:clamp(68px,9vh,92px)}
+/* Label pendek (mis. PROMO) tidak boleh tertimpa badge READY/HABIS. */
+.cashier-product-grid .product-short-label{max-width:calc(100% - 50px);font-size:15px;padding:3px 8px}
+@media (min-width:1201px){
+  .cashier-product-grid{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+}
+@media (min-width:901px) and (max-width:1200px){
+  .cashier-product-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+}
+@media (min-width:721px) and (max-width:900px){
+  .cashier-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@media (max-width:720px){
+  .cashier-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  .cashier-product-grid .product-card{min-height:128px!important;padding:12px!important}
+  .cashier-product-grid .product-card-content strong{max-width:calc(100% - 54px)!important;font-size:14px!important;line-height:1.25!important}
+  .cashier-product-grid .product-card.photo-tile .product-card-content strong{max-width:100%!important;font-size:14px!important}
+  .cashier-product-grid .product-card-footer span{font-size:14px!important}
+  .cashier-product-grid .product-short-label{max-width:calc(100% - 62px);font-size:15px}
+}
+
+/* Mode gelap kasir: harga, chip kategori, keranjang, dan judul harus kontras.
+   Aturan lama Material You/smartphone memakai permukaan putih dan warna teks
+   gelap; lapisan revisi ini paling akhir, jadi koreksinya ditaruh di sini. */
+html[data-theme="dark"] .topbar{background:rgba(18,38,53,.97)!important;border-bottom-color:var(--rv-line)!important}
+html[data-theme="dark"] .topbar h1,html[data-theme="dark"] .topbar h2{color:var(--rv-ink)!important}
+html[data-theme="dark"] .mobile-menu-button span{background:#fda4af}
+html[data-theme="dark"] .cashier-search-row input::placeholder{color:#a9bfd0;opacity:1}
+html[data-theme="dark"] .cashier-category-tabs button{background:#1a3245;color:var(--rv-ink2);border:1px solid var(--rv-line)}
+html[data-theme="dark"] .cashier-category-tabs button:hover{background:#244155;color:#fff}
+html[data-theme="dark"] .cashier-category-tabs button.active{background:linear-gradient(135deg,var(--rv-blue),var(--rv-cyan));color:#fff;border-color:transparent}
+html[data-theme="dark"] .cashier-category-tabs .best-seller-tab{background:#3a2a12;color:#fcd9a0;border-color:#8a5a16}
+html[data-theme="dark"] .cashier-category-tabs .best-seller-tab.active{background:#d97706;color:#fff;border-color:#d97706}
+html[data-theme="dark"] .cashier-product-grid .product-card-footer span{color:#e8f1f7}
+html[data-theme="dark"] .cashier-product-grid .product-card-footer small{background:#244155;color:#e8f1f7;border:1px solid var(--rv-line)}
+html[data-theme="dark"] .cashier-product-grid .product-short-label{background:#e8f1f7;color:#0b2a44}
+html[data-theme="dark"] .empty-cart{background:#162e40!important;color:#c3d5e2!important;border:1px dashed var(--rv-line2)!important}
+html[data-theme="dark"] .cart-summary-sticky label,html[data-theme="dark"] .cart-summary label{color:var(--rv-ink)}
+html[data-theme="dark"] .cart-summary-sticky,html[data-theme="dark"] .cart-summary{background:var(--rv-soft)!important;border-top-color:var(--rv-line)!important}
+@media (max-width:1200px){
+  .cashier-product-grid .product-short-label{font-size:12.5px;padding:2px 7px}
+}
+
+/* ---------- kasir: panel keranjang rapat penuh (17 Des 2026 21.46) ----------
+   Keluhan Galang: bagian kanan "keranjang" masih ada space di atas dan
+   bawahnya. Penyebab: panel sticky top:92px + max-height calc(100vh-112px)
+   di atas, sehingga panel mulai lebih rendah dan berakhir lebih tinggi
+   daripada panel produk di kirinya. Di desktop panel keranjang sekarang
+   mengisi penuh tinggi area kasir: tepi atas/bawah sejajar panel produk,
+   header di atas, ringkasan + tombol Bayar nempel di bawah, dan daftar
+   isi keranjang yang scroll bila panjang. HP (lembar bawah) dan tablet
+   portrait tidak berubah. */
+@media (min-width:901px){
+  .cashier-workspace{align-items:stretch}
+  .cashier-cart-panel{position:relative;top:auto;align-self:stretch;height:100%;max-height:none;margin:0}
+  .cashier-cart-panel .cart-header{flex:0 0 auto}
+  .cashier-cart-panel .cart-items-scroll{flex:1 1 auto;min-height:0;overflow-y:auto}
+  .cashier-cart-panel .cart-summary-sticky{flex:0 0 auto;margin-top:auto}
+}
