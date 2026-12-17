@@ -55,6 +55,7 @@ import {
   normalizeBarcode,
 } from "./lib/barcode";
 import { beep } from "./lib/scanModel";
+import { createFocusGuard, withFocusRestore } from "./lib/focusGuard";
 
 const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
 import {
@@ -2890,6 +2891,44 @@ const [isScanOpen, setIsScanOpen] = useState(false);
 const [barcodeNotice, setBarcodeNotice] = useState(null); // { text, ok }
 // HP: keranjang tampil sebagai lembar bawah (hanya tampilan)
 const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+const searchInputRef = useRef(null);
+const focusGuardRef = useRef(null);
+const cashierModalOpenRef = useRef(false);
+
+useEffect(() => {
+  cashierModalOpenRef.current =
+    isPaymentOpen || Boolean(variantPickerProduct) || Boolean(completedTransaction);
+}, [isPaymentOpen, variantPickerProduct, completedTransaction]);
+
+useEffect(() => {
+  const guard = createFocusGuard({
+    getFallback: () => searchInputRef.current,
+    isModalOpen: () => cashierModalOpenRef.current,
+  });
+  focusGuardRef.current = guard;
+  const detach = guard.attach();
+  return () => {
+    detach();
+    if (focusGuardRef.current === guard) focusGuardRef.current = null;
+  };
+}, []);
+
+// Sesudah modal pembayaran/varian/struk ditutup, fokus keyboard kembali ke
+// pencarian. Ini mencegah ketikan hilang karena fokus jatuh ke <body>.
+useEffect(() => {
+  if (!isPaymentOpen && !variantPickerProduct && !completedTransaction) {
+    focusGuardRef.current?.restore();
+  }
+}, [isPaymentOpen, variantPickerProduct, completedTransaction]);
+
+function showAlert(message) {
+  const guard = focusGuardRef.current;
+  if (!guard) {
+    window.alert(message);
+    return;
+  }
+  withFocusRestore(window.alert.bind(window), guard)(message);
+}
 
   const activeProducts = useMemo(() => {
   return products
@@ -3155,7 +3194,7 @@ function openScan() {
 
 function handleProductClick(product) {
   if (isCashierOpen === false) {
-    alert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
+    showAlert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
     return;
   }
 
@@ -3171,7 +3210,7 @@ function handleProductClick(product) {
 
 function handleVariantClick(product, variant) {
   if (isCashierOpen === false) {
-    alert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
+    showAlert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
     return;
   }
 
@@ -3181,7 +3220,7 @@ function handleVariantClick(product, variant) {
 
 function addToCart(product, variant) {
   if (isCashierOpen === false) {
-    alert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
+    showAlert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
     return;
   }
 
@@ -3189,7 +3228,7 @@ function addToCart(product, variant) {
   const qtyMultiplier = selectedVariant ? Number(selectedVariant.qtyMultiplier || 1) : 1;
 
   if (Number(product.stock || 0) < qtyMultiplier) {
-    alert("Stok tidak cukup untuk pilihan ini.");
+    showAlert("Stok tidak cukup untuk pilihan ini.");
     return;
   }
 
@@ -3217,7 +3256,7 @@ const nextFifoQty = currentFifoQty + qtyMultiplier;
 const displayStock = getDisplayStock(product.id, product.stock);
 
 if (nextFifoQty > Number(product.stock || 0)) {
-  alert("Stok tidak cukup untuk pilihan ini.");
+  showAlert("Stok tidak cukup untuk pilihan ini.");
   return currentCart;
 }
 
@@ -3367,7 +3406,7 @@ function increaseQty(cartItemId) {
       currentFifoQty + Number(selectedItem.qtyMultiplier || 1);
 
     if (nextFifoQty > availableStock) {
-      alert("Stok tidak cukup untuk menambah qty.");
+      showAlert("Stok tidak cukup untuk menambah qty.");
       return currentCart;
     }
 
@@ -3410,7 +3449,7 @@ function clearCart() {
 
 function openPaymentModal() {
    if (!cashierSession.isOpen) {
-    alert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
+    showAlert("Kasir belum dibuka. Buka kasir dari Dashboard terlebih dahulu.");
     return;
   }
 
@@ -3438,14 +3477,14 @@ function closePaymentModal() {
 
 function finishTransaction() {
   if (!isPaymentValid) {
-    alert("Pembayaran belum valid. Cek uang diterima atau diskon.");
+    showAlert("Pembayaran belum valid. Cek uang diterima atau diskon.");
     return;
   }
 
   const fifoResult = processFifoSale(cart, stockBatches);
 
   if (!fifoResult.success) {
-    alert(fifoResult.message);
+    showAlert(fifoResult.message);
     return;
   }
 
@@ -3565,6 +3604,7 @@ setIsPaymentOpen(false);
       <section className="cashier-products-panel">
         <div className="cashier-search-row has-scan-button">
           <input
+            ref={searchInputRef}
             type="text"
             value={search}
             placeholder="Cari produk / scan barcode..."
@@ -4300,6 +4340,85 @@ const dashboardEstimatedCash =
   dashboardCashInTotal -
   dashboardCashOutTotal;
 
+// Ringkasan gaya dashboard prototipe, dihitung hanya dari data yang sudah
+// dimuat aplikasi. Tidak ada query/migrasi baru dan data Supabase tidak diubah.
+const activeStockProducts = products
+  .filter((product) => product.active)
+  .map((product) => ({
+    ...product,
+    stock: getProductStockFromBatches(product.id, stockBatches),
+  }));
+const activeProductIds = new Set(
+  activeStockProducts.map((product) => String(product.id))
+);
+const totalStockUnits = activeStockProducts.reduce(
+  (total, product) => total + Number(product.stock || 0),
+  0
+);
+const inventoryValue = stockBatches.reduce((total, batch) => {
+  if (!activeProductIds.has(String(batch.productId))) return total;
+  return total + Number(batch.qtyRemaining || 0) * Number(batch.cost || 0);
+}, 0);
+const lowStockThreshold = Number(settings.lowStockThreshold || 10);
+const emptyStockCount = activeStockProducts.filter(
+  (product) => Number(product.stock || 0) <= 0
+).length;
+const lowStockCount = activeStockProducts.filter((product) => {
+  const stock = Number(product.stock || 0);
+  return stock > 0 && stock <= lowStockThreshold;
+}).length;
+const healthyStockCount = Math.max(
+  activeStockProducts.length - emptyStockCount - lowStockCount,
+  0
+);
+const stockHealthPercent =
+  activeStockProducts.length > 0
+    ? Math.round((healthyStockCount / activeStockProducts.length) * 100)
+    : 0;
+const healthyStockShare =
+  activeStockProducts.length > 0
+    ? (healthyStockCount / activeStockProducts.length) * 100
+    : 0;
+const lowStockShare =
+  activeStockProducts.length > 0
+    ? (lowStockCount / activeStockProducts.length) * 100
+    : 0;
+const todayMarginPercent =
+  todayRevenue > 0 ? (todayProfit / todayRevenue) * 100 : 0;
+const lastSevenDaysSales = Array.from({ length: 7 }, (_, index) => {
+  const dayStart = new Date(startOfToday);
+  dayStart.setDate(dayStart.getDate() - (6 - index));
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+  const revenue = transactions.reduce((total, transaction) => {
+    const transactionDate = new Date(transaction.date);
+    if (
+      !isActiveSalesTransaction(transaction) ||
+      transactionDate < dayStart ||
+      transactionDate >= dayEnd
+    ) {
+      return total;
+    }
+    return total + Number(transaction.total || 0);
+  }, 0);
+  return {
+    key: dayStart.toISOString(),
+    label: dayStart.toLocaleDateString("id-ID", { weekday: "short" }),
+    revenue,
+    isToday: index === 6,
+  };
+});
+const maxSevenDaysRevenue = Math.max(
+  ...lastSevenDaysSales.map((day) => day.revenue),
+  0
+);
+const compactRupiah = (value) =>
+  "Rp" +
+  new Intl.NumberFormat("id-ID", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(Number(value || 0));
+
   return (
     <div>
       <div className="dashboard-header">
@@ -4469,11 +4588,90 @@ const dashboardEstimatedCash =
 
 <div>
   <span>Produk Stok Rendah</span>
-  <strong>{lowStockProducts.length}</strong>
+  <strong>{lowStockCount + emptyStockCount}</strong>
   <small>
     Batas stok {settings.lowStockThreshold} atau kurang
   </small>
 </div>
+
+        <div>
+          <span>Nilai Stok FIFO</span>
+          <strong>{formatRupiah(inventoryValue)}</strong>
+          <small>Modal stok aktif yang masih tersisa</small>
+        </div>
+
+        <div>
+          <span>Total Unit Stok</span>
+          <strong>{totalStockUnits.toLocaleString("id-ID")}</strong>
+          <small>{activeStockProducts.length} produk aktif</small>
+        </div>
+
+        <div>
+          <span>Margin Hari Ini</span>
+          <strong>{todayMarginPercent.toFixed(1).replace(".", ",")}%</strong>
+          <small>Profit FIFO dari omzet hari ini</small>
+        </div>
+      </div>
+
+      <div className="dashboard-insights">
+        <section className="dashboard-insight-card">
+          <div className="section-title">
+            <h4>Penjualan 7 Hari Terakhir</h4>
+            <p>Omzet harian dari transaksi aktif yang sudah dimuat.</p>
+          </div>
+          <div className="dashboard-sales-chart" aria-label="Grafik penjualan tujuh hari terakhir">
+            {lastSevenDaysSales.map((day) => (
+              <div
+                key={day.key}
+                className={"dashboard-sales-day" + (day.isToday ? " is-today" : "")}
+                title={day.label + ": " + formatRupiah(day.revenue)}
+              >
+                <span className="dashboard-sales-value">{compactRupiah(day.revenue)}</span>
+                <div className="dashboard-sales-track">
+                  <div
+                    className="dashboard-sales-bar"
+                    style={{
+                      height:
+                        (maxSevenDaysRevenue > 0
+                          ? Math.max((day.revenue / maxSevenDaysRevenue) * 100, day.revenue > 0 ? 6 : 2)
+                          : 2) + "%",
+                    }}
+                  />
+                </div>
+                <span className="dashboard-sales-label">{day.label}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="dashboard-insight-card">
+          <div className="section-title">
+            <h4>Kesehatan Stok</h4>
+            <p>Produk aktif berdasarkan batas stok rendah saat ini.</p>
+          </div>
+          <div className="dashboard-stock-health">
+            <div
+              className="dashboard-stock-donut"
+              style={{
+                background:
+                  "conic-gradient(#059669 0 " + healthyStockShare + "%, #d97706 " +
+                  healthyStockShare + "% " + (healthyStockShare + lowStockShare) +
+                  "%, #dc2626 " + (healthyStockShare + lowStockShare) + "% 100%)",
+              }}
+              aria-label={"Kesehatan stok " + stockHealthPercent + " persen"}
+            >
+              <div>
+                <strong>{stockHealthPercent}%</strong>
+                <span>sehat</span>
+              </div>
+            </div>
+            <div className="dashboard-stock-legend">
+              <div><span className="is-healthy" />Sehat<strong>{healthyStockCount}</strong></div>
+              <div><span className="is-low" />Stok rendah<strong>{lowStockCount}</strong></div>
+              <div><span className="is-empty" />Habis<strong>{emptyStockCount}</strong></div>
+            </div>
+          </div>
+        </section>
       </div>
 
       {unsyncedTransactions.length > 0 ? (
