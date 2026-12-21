@@ -514,3 +514,104 @@
   border-radius: 14px;
   font-size: 16px;
 }
+
+/* =========================
+   Terakhir Dimasukkan
+========================= */
+
+.inventory-recent {
+  flex: 0 0 auto;
+}
+
+.inventory-recent-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-recent-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 11px 14px;
+  border-radius: 17px;
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.inventory-recent-item.is-latest {
+  background: var(--ttm-success-soft);
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+.inventory-recent-main,
+.inventory-recent-meta,
+.inventory-recent-time {
+  min-width: 0;
+}
+
+.inventory-recent-main strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ttm-text);
+  font-size: 13.5px;
+  font-weight: 950;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.inventory-recent-badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: #16a34a;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.inventory-recent-meta strong,
+.inventory-recent-time strong {
+  display: block;
+  color: var(--ttm-text);
+  font-size: 13px;
+  font-weight: 950;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.inventory-recent-item span:not(.inventory-recent-badge) {
+  display: block;
+  margin-top: 3px;
+  color: var(--ttm-muted);
+  font-size: 11px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.inventory-recent-time {
+  text-align: right;
+}
+
+.inventory-recent-time strong {
+  white-space: normal;
+}
+
+@media (max-width: 620px) {
+  .inventory-recent-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .inventory-recent-time {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}

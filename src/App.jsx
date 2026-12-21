@@ -57,6 +57,7 @@ import {
 } from "./lib/barcode";
 import { beep } from "./lib/scanModel";
 import { createFocusGuard, withFocusRestore } from "./lib/focusGuard";
+import { getRecentStockBatches } from "./lib/recentStockBatches";
 import { BarChart3, Boxes, History, LayoutDashboard, Lock, Moon, Package, Settings, ShoppingCart, Sun } from "lucide-react";
 
 const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
@@ -5762,6 +5763,13 @@ const INVENTORY_COLLATOR = new Intl.Collator("id-ID", {
   sensitivity: "base",
   numeric: true,
 });
+const INVENTORY_RECENT_LIMIT = 20;
+const INVENTORY_RECENT_PAGE_SIZE = 5;
+const INVENTORY_INPUT_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Jakarta",
+});
 
 function InventoryPage({ products, stockBatches, onAddStockBatch }) {
 
@@ -5776,6 +5784,9 @@ function InventoryPage({ products, stockBatches, onAddStockBatch }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [visibleSummaryCount, setVisibleSummaryCount] = useState(INVENTORY_PAGE_SIZE);
   const [visibleBatchCount, setVisibleBatchCount] = useState(INVENTORY_PAGE_SIZE);
+  const [visibleRecentCount, setVisibleRecentCount] = useState(
+    INVENTORY_RECENT_PAGE_SIZE
+  );
 
   // Debounce pencarian: tabel tidak dihitung ulang tiap ketikan.
   useEffect(() => {
@@ -5888,6 +5899,13 @@ function InventoryPage({ products, stockBatches, onAddStockBatch }) {
   const activeBatchCount = stockBatches.filter(
     (batch) => Number(batch.qtyRemaining || 0) > 0
   ).length;
+
+  // Barang masuk terakhir: urut waktu input batch, terbaru di atas, supaya
+  // tidak perlu cek Supabase untuk tahu input sudah sampai mana.
+  const recentBatches = useMemo(
+    () => getRecentStockBatches(stockBatches, products, INVENTORY_RECENT_LIMIT),
+    [stockBatches, products]
+  );
 
 function resetBatchForm() {
   setBatchProductId("");
@@ -6040,6 +6058,83 @@ function exportStockBatchesCsv() {
           <span>Nilai Stok FIFO</span>
           <strong>{formatRupiah(totalInventoryValue)}</strong>
         </div>
+      </div>
+
+      <div className="inventory-section inventory-recent">
+        <div className="section-title">
+          <h4>Terakhir Dimasukkan</h4>
+          <p>Barang masuk paling baru di urutan teratas.</p>
+        </div>
+
+        {recentBatches.length === 0 ? (
+          <div className="empty-state">Belum ada barang masuk.</div>
+        ) : (
+          <ol className="inventory-recent-list">
+            {recentBatches.slice(0, visibleRecentCount).map((batch, index) => (
+              <li
+                key={batch.id}
+                className={
+                  index === 0
+                    ? "inventory-recent-item is-latest"
+                    : "inventory-recent-item"
+                }
+              >
+                <div className="inventory-recent-main">
+                  <strong>
+                    {batch.productName}
+                    {index === 0 ? (
+                      <span className="inventory-recent-badge">Terbaru</span>
+                    ) : null}
+                  </strong>
+                  <span>
+                    {batch.batchCode} • {batch.productCategory}
+                  </span>
+                </div>
+
+                <div className="inventory-recent-meta">
+                  <strong>
+                    +{batch.qtyInitial} {String(batch.productUnit).toUpperCase()}
+                  </strong>
+                  <span>Modal {formatRupiah(batch.cost)}</span>
+                </div>
+
+                <div className="inventory-recent-time">
+                  <strong>
+                    {batch.hasInputTime
+                      ? INVENTORY_INPUT_TIME_FORMATTER.format(
+                          new Date(batch.inputTime)
+                        )
+                      : INVENTORY_DATE_FORMATTER.format(
+                          new Date(batch.purchaseDate)
+                        )}
+                  </strong>
+                  <span>
+                    {batch.hasInputTime ? "Waktu diinput" : "Tanggal masuk"}
+                    {batch.hasInputTime
+                      ? " • Tanggal masuk " +
+                        INVENTORY_DATE_FORMATTER.format(
+                          new Date(batch.purchaseDate)
+                        )
+                      : ""}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {recentBatches.length > visibleRecentCount ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() =>
+              setVisibleRecentCount((count) => count + INVENTORY_RECENT_PAGE_SIZE)
+            }
+          >
+            Tampilkan lebih banyak ({visibleRecentCount} dari {recentBatches.length}{" "}
+            input terakhir)
+          </button>
+        ) : null}
       </div>
 
       <div className="inventory-search">
