@@ -42,18 +42,25 @@ export function createFocusGuard({ getFallback, isModalOpen, doc = document, win
     ) {
       return false;
     }
-    if (!shouldRestoreFocus({ activeElement: doc.activeElement, modalOpen: isModalOpen() })) {
+    const modalOpen = isModalOpen();
+    // Modal terbuka: fokus hanya dipulihkan ke kolom terakhir bila kolom itu
+    // berada di dalam modal (mis. Qty di form stok), bukan merebut ke luar.
+    const lastInModal =
+      isEditable(lastEditable) &&
+      typeof lastEditable.closest === "function" &&
+      Boolean(lastEditable.closest(".modal-backdrop"));
+    if (!shouldRestoreFocus({ activeElement: doc.activeElement, modalOpen: modalOpen && !lastInModal })) {
       return false;
     }
     const target = pickRestoreTarget({
       lastEditable,
-      fallback: getFallback(),
+      fallback: modalOpen ? null : getFallback(),
       isConnected: (el) => doc.contains(el),
     });
     if (!target) return false;
     // requestAnimationFrame: tunggu modal benar-benar unmount dulu.
     win.requestAnimationFrame(() => {
-      if (shouldRestoreFocus({ activeElement: doc.activeElement, modalOpen: isModalOpen() })) {
+      if (!isEditable(doc.activeElement) && doc.contains(target)) {
         target.focus({ preventScroll: true });
       }
     });
@@ -71,6 +78,7 @@ export function createFocusGuard({ getFallback, isModalOpen, doc = document, win
   function attach() {
     doc.addEventListener("focusin", remember, true);
     doc.addEventListener("pointerdown", ensureOnPointerDown, true);
+    doc.addEventListener("click", ensureOnPointerDown, true);
     win.addEventListener("focus", restore);
     return detach;
   }
@@ -78,6 +86,7 @@ export function createFocusGuard({ getFallback, isModalOpen, doc = document, win
   function detach() {
     doc.removeEventListener("focusin", remember, true);
     doc.removeEventListener("pointerdown", ensureOnPointerDown, true);
+    doc.removeEventListener("click", ensureOnPointerDown, true);
     win.removeEventListener("focus", restore);
   }
 

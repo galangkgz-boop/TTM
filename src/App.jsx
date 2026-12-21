@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import "./App.css";
 import "./styles/index.css";
 import { formatRupiah } from "./lib/format";
@@ -57,7 +56,6 @@ import {
 } from "./lib/barcode";
 import { beep } from "./lib/scanModel";
 import { createFocusGuard, withFocusRestore } from "./lib/focusGuard";
-import { BarChart3, Boxes, History, LayoutDashboard, Lock, Moon, Package, Settings, ShoppingCart, Sun } from "lucide-react";
 
 const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
 import {
@@ -665,49 +663,20 @@ function isActiveSalesTransaction(transaction) {
 
 function App() {
   const [activePage, setActivePage] = useState("cashier");
-  const [theme, setTheme] = useState(() => {
-    try { return localStorage.getItem("ttm_theme") === "dark" ? "dark" : "light"; } catch { return "light"; }
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("ttm_theme", theme); } catch {}
-  }, [theme]);
-  const toggleTheme = (event) => {
-    const next = theme === "dark" ? "light" : "dark";
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || typeof document.startViewTransition !== "function") { setTheme(next); return; }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    document.documentElement.classList.add("theme-transitioning");
-    const transition = document.startViewTransition(() => flushSync(() => setTheme(next)));
-    transition.ready.then(() => {
-      document.documentElement.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { duration: 620, easing: "cubic-bezier(.22,.61,.36,1)", pseudoElement: "::view-transition-new(root)" }
-      );
-    }).catch(() => {});
-    transition.finished.finally(() => document.documentElement.classList.remove("theme-transitioning"));
-  };
-
-  // Transisi pindah halaman smooth (permintaan Galang 17 Des 2026):
-  // View Transitions API bila tersedia, hormati prefers-reduced-motion,
-  // fallback ganti halaman langsung + animasi mount CSS di ui-revisi-penuh.css.
-  const navigateToPage = (pageId) => {
-    if (pageId === activePage) return;
-    const reduceMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion || typeof document.startViewTransition !== "function") {
-      setActivePage(pageId);
-      return;
-    }
-    document.startViewTransition(() => {
-      flushSync(() => setActivePage(pageId));
-    });
-  };
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // Penjaga fokus global: berlaku di semua halaman, termasuk form stok.
+  // Tanpa ini, sesudah jendela kehilangan fokus keyboard (mis. Electron
+  // sesudah alert/modal), klik kolom Qty/Harga tidak menerima ketikan
+  // sampai pengguna mengetik di aplikasi lain lalu kembali.
+  useEffect(() => {
+    const guard = createFocusGuard({
+      getFallback: () => null,
+      isModalOpen: () => false,
+    });
+    return guard.attach();
+  }, []);
+
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [selectedLoginRole, setSelectedLoginRole] = useState("cashier");
   const [loginPin, setLoginPin] = useState("");
@@ -805,15 +774,19 @@ try {
   const currentRole = currentProfile ? currentProfile.role : "cashier";
 
   const menus = [
-  { id: "dashboard", label: "Dashboard", group: "Utama", icon: LayoutDashboard, roles: ["admin", "cashier"] },
-  { id: "cashier", label: "Kasir", group: "Utama", icon: ShoppingCart, roles: ["admin", "cashier"] },
-  { id: "products", label: "Produk", group: "Kelola", icon: Package, roles: ["admin"] },
-  { id: "inventory", label: "Stok", group: "Kelola", icon: Boxes, roles: ["admin"] },
-  { id: "transactions", label: "Riwayat", group: "Pantau", icon: History, badge: unsyncedTransactionCount, roles: ["admin", "cashier"] },
-  { id: "reports", label: "Laporan", group: "Pantau", icon: BarChart3, roles: ["admin"] },
-  { id: "settings", label: "Pengaturan", group: "Sistem", icon: Settings, roles: ["admin"] },
+  { id: "dashboard", label: "Dashboard", roles: ["admin", "cashier"] },
+  { id: "cashier", label: "Kasir", roles: ["admin", "cashier"] },
+  { id: "products", label: "Produk", roles: ["admin"] },
+  { id: "inventory", label: "Stok", roles: ["admin"] },
+  {
+    id: "transactions",
+    label: "Riwayat",
+    badge: unsyncedTransactionCount,
+    roles: ["admin", "cashier"],
+  },
+  { id: "reports", label: "Laporan", roles: ["admin"] },
+  { id: "settings", label: "Pengaturan", roles: ["admin"] },
 ].filter((menu) => menu.roles.includes(currentRole));
-  const menuGroups = [...new Set(menus.map((m) => m.group))];
 
   const activeMenu = menus.find((menu) => menu.id === activePage);
   const pageTitle = activeMenu ? activeMenu.label : "Kasir";
@@ -2495,42 +2468,34 @@ async function handleUpdateSettings(nextSettings) {
   onClick={() => setIsMobileSidebarOpen(false)}
 />
 
-      <aside className="sidebar sidebar-rail">
-        <div className="brand" role="img" aria-label={settings.storeName} data-tooltip={settings.storeName}>
-          <div className="brand-logo" aria-hidden="true">TTM</div>
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-logo">TTM</div>
+          <div>
+            <h1>{settings.storeName}</h1>
+            <p>POS Online</p>
+          </div>
         </div>
 
-        <nav className="menu-list" aria-label="Menu utama">
-          {menuGroups.map((group) => (
-            <div className="menu-group" key={group}>
-              {menus.filter((m)=>m.group===group).map((menu) => {
-                const Icon = menu.icon;
-                return (
-                  <button key={menu.id} type="button" className={activePage===menu.id?"menu-item active":"menu-item"}
-                    aria-label={menu.badge>0 ? `${menu.label}, ${menu.badge} belum sinkron` : menu.label}
-                    aria-current={activePage===menu.id ? "page" : undefined}
-                    data-tooltip={menu.label}
-                    onClick={()=>{ navigateToPage(menu.id); setIsMobileSidebarOpen(false); }}>
-                    <Icon size={21} strokeWidth={2.1} aria-hidden="true" />
-                    {menu.badge>0 ? <strong className="nav-badge" aria-hidden="true">{menu.badge}</strong> : null}
-                  </button>
-                );
-              })}
-            </div>
+        <nav className="menu-list">
+          {menus.map((menu) => (
+            <button
+  key={menu.id}
+  type="button"
+  className={activePage === menu.id ? "menu-item active" : "menu-item"}
+  onClick={() => {
+  setActivePage(menu.id);
+  setIsMobileSidebarOpen(false);
+}}
+>
+  <span>{menu.label}</span>
+
+  {menu.badge > 0 ? (
+    <strong className="nav-badge">{menu.badge}</strong>
+  ) : null}
+</button>
           ))}
         </nav>
-        <div className="sidebar-footer">
-          <div className="sidebar-profile" role="img"
-            aria-label={`${currentProfile?.name || "Pengguna TTM"}, ${currentProfile?.role === "admin" ? "Admin" : "Kasir"}`}
-            data-tooltip={`${currentProfile?.name || "Pengguna TTM"} · ${currentProfile?.role === "admin" ? "Admin" : "Kasir"}`}>
-            <span className="profile-avatar" aria-hidden="true">{(currentProfile?.name || "T").trim().slice(0,1).toUpperCase()}</span>
-          </div>
-          <button type="button" className="theme-toggle" onClick={toggleTheme}
-            aria-label={theme==="dark"?"Ganti mode terang":"Ganti mode gelap"}
-            data-tooltip={theme==="dark"?"Mode terang":"Mode gelap"}>
-            {theme==="dark" ? <Sun size={20}/> : <Moon size={20}/>}
-          </button>
-        </div>
       </aside>
 
       <main className="main-content">
@@ -2582,7 +2547,7 @@ async function handleUpdateSettings(nextSettings) {
 </div>
         </header>
 
-        <section className="page-card" key={activePage}>
+        <section className="page-card">
           {activePage === "dashboard" ? (
             <DashboardPage
   transactions={transactions}
@@ -2592,10 +2557,10 @@ async function handleUpdateSettings(nextSettings) {
   cashierSession={cashierSession}
   onOpenCashierSession={openOpenCashierModal}
   onCloseCashierSession={closeCashierSession}
-  onOpenCashierPage={() => navigateToPage("cashier")}
+  onOpenCashierPage={() => setActivePage("cashier")}
   onOpenCashInModal={() => openCashFlowModal("in")}
   onOpenCashOutModal={() => openCashFlowModal("out")}
-  onOpenSettings={() => navigateToPage("settings")}
+  onOpenSettings={() => setActivePage("settings")}
 />
           ) : null}
 
@@ -4468,7 +4433,7 @@ const compactRupiah = (value) =>
   }).format(Number(value || 0));
 
   return (
-    <div className="dashboard-page">
+    <div>
       <div className="dashboard-header">
   <div className="dashboard-hero-grid">
     <div className="cashier-command-panel">
@@ -4582,28 +4547,82 @@ const compactRupiah = (value) =>
     </div>
   </div>
 
+  <div className="dashboard-title-row">
+    <h3>Dashboard</h3>
+    <p className="muted">
+      Ringkasan performa toko hari ini berdasarkan transaksi dan stok FIFO.
+    </p>
+  </div>
 </div>
 
-      <div className="dashboard-summary dashboard-summary-primary">
-        <div className="kpi-hero">
+      <div className="dashboard-summary">
+        <div>
           <span>Omzet Hari Ini</span>
           <strong>{formatRupiah(todayRevenue)}</strong>
-          <small>{todayTransactions.length} transaksi hari ini</small>
         </div>
+
         <div>
           <span>Profit FIFO Hari Ini</span>
           <strong>{formatRupiah(todayProfit)}</strong>
-          <small>Margin {todayMarginPercent.toFixed(1).replace(".", ",")}% dari omzet</small>
         </div>
+
         <div>
           <span>Transaksi Hari Ini</span>
           <strong>{todayTransactions.length}</strong>
-          <small>{todayFifoQty} qty FIFO keluar</small>
         </div>
-        <div className={lowStockCount + emptyStockCount > 0 ? "kpi-alert" : ""}>
-          <span>Produk Stok Rendah / Habis</span>
-          <strong>{lowStockCount + emptyStockCount}</strong>
-          <small>Batas stok {settings.lowStockThreshold} atau kurang</small>
+
+        <div>
+          <span>Qty FIFO Keluar</span>
+          <strong>{todayFifoQty}</strong>
+        </div>
+
+        <div>
+          <span>Diskon Hari Ini</span>
+          <strong>{formatRupiah(todayDiscount)}</strong>
+        </div>
+
+        <div>
+          <span>Total Riwayat Transaksi</span>
+          <strong>{transactions.length}</strong>
+        </div>
+
+        <div>
+  <span>Status Supabase</span>
+  <strong>{settings.autoLoadSupabase ? "Auto Load ON" : "Auto Load OFF"}</strong>
+  <small>
+    {unsyncedTransactions.length > 0
+      ? failedTransactions.length +
+        " gagal, " +
+        pendingTransactions.length +
+        " pending"
+      : "Semua transaksi lokal aman"}
+  </small>
+</div>
+
+<div>
+  <span>Produk Stok Rendah</span>
+  <strong>{lowStockCount + emptyStockCount}</strong>
+  <small>
+    Batas stok {settings.lowStockThreshold} atau kurang
+  </small>
+</div>
+
+        <div>
+          <span>Nilai Stok FIFO</span>
+          <strong>{formatRupiah(inventoryValue)}</strong>
+          <small>Modal stok aktif yang masih tersisa</small>
+        </div>
+
+        <div>
+          <span>Total Unit Stok</span>
+          <strong>{totalStockUnits.toLocaleString("id-ID")}</strong>
+          <small>{activeStockProducts.length} produk aktif</small>
+        </div>
+
+        <div>
+          <span>Margin Hari Ini</span>
+          <strong>{todayMarginPercent.toFixed(1).replace(".", ",")}%</strong>
+          <small>Profit FIFO dari omzet hari ini</small>
         </div>
       </div>
 
@@ -4666,19 +4685,6 @@ const compactRupiah = (value) =>
             </div>
           </div>
         </section>
-      </div>
-
-      <div className="dashboard-summary dashboard-summary-secondary">
-        <div><span>Nilai Stok FIFO</span><strong>{formatRupiah(inventoryValue)}</strong></div>
-        <div><span>Total Unit Stok</span><strong>{totalStockUnits.toLocaleString("id-ID")}</strong><small>{activeStockProducts.length} produk aktif</small></div>
-        <div><span>Qty FIFO Keluar</span><strong>{todayFifoQty}</strong></div>
-        <div><span>Diskon Hari Ini</span><strong>{formatRupiah(todayDiscount)}</strong></div>
-        <div><span>Total Riwayat Transaksi</span><strong>{transactions.length}</strong></div>
-        <div>
-          <span>Status Supabase</span>
-          <strong>{settings.autoLoadSupabase ? "Auto Load ON" : "Auto Load OFF"}</strong>
-          <small>{unsyncedTransactions.length > 0 ? failedTransactions.length + " gagal, " + pendingTransactions.length + " pending" : "Semua transaksi lokal aman"}</small>
-        </div>
       </div>
 
       {unsyncedTransactions.length > 0 ? (
@@ -6177,6 +6183,7 @@ function exportStockBatchesCsv() {
                 Qty Masuk
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="1"
                   value={batchQty}
                   onChange={(event) => setBatchQty(event.target.value)}
@@ -6188,6 +6195,7 @@ function exportStockBatchesCsv() {
                 Harga Modal per Unit
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="1"
                   value={batchCost}
                   onChange={(event) => setBatchCost(event.target.value)}
