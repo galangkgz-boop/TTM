@@ -664,6 +664,28 @@ function isActiveSalesTransaction(transaction) {
   return transaction && transaction.status !== "cancelled";
 }
 
+// Jam header terisolasi: dulu state jam di App membuat SELURUH aplikasi
+// (termasuk modal form stok dengan ratusan opsi produk) render ulang tiap
+// detik, sehingga ketikan di kolom mana pun kadang hilang/tertahan.
+function ClockPill() {
+  const [currentTime, setCurrentTime] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const label = currentTime.toLocaleString("id-ID", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZone: "Asia/Jakarta",
+  });
+  return <div className="date-pill">{label}</div>;
+}
+
 function App() {
   const [activePage, setActivePage] = useState("cashier");
   const [theme, setTheme] = useState(() => {
@@ -832,26 +854,6 @@ try {
   const activeMenu = menus.find((menu) => menu.id === activePage);
   const pageTitle = activeMenu ? activeMenu.label : "Kasir";
 
-  const [currentTime, setCurrentTime] = useState(new Date());
-
-useEffect(() => {
-  const timer = setInterval(() => {
-    setCurrentTime(new Date());
-  }, 1000);
-
-  return () => clearInterval(timer);
-}, []);
-
-const todayLabel = currentTime.toLocaleString("id-ID", {
-  weekday: "long",
-  day: "2-digit",
-  month: "long",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  timeZone: "Asia/Jakarta",
-});
 
   const supabaseStatusLabel =
   supabaseStatus === "connected"
@@ -2567,7 +2569,7 @@ async function handleUpdateSettings(nextSettings) {
           </div>
 
           <div className="topbar-status-group">
-            <div className="date-pill">{todayLabel}</div>
+            <ClockPill />
             <div className={isOnline ? "connection-pill online" : "connection-pill offline"}>
           {isOnline ? "Online" : "Offline"}
             </div>
@@ -2704,10 +2706,10 @@ async function handleUpdateSettings(nextSettings) {
         <label>
           Modal Awal
           <input
-            type="number"
+            type="text" inputMode="numeric" pattern="[0-9]*"
             min="1"
             value={openingCashInput}
-            onChange={(event) => setOpeningCashInput(event.target.value)}
+            onChange={(event) => setOpeningCashInput(event.target.value.replace(/\D/g, ""))}
             placeholder="Contoh: 100000"
             autoFocus
           />
@@ -2766,10 +2768,10 @@ async function handleUpdateSettings(nextSettings) {
         <label>
           Nominal
           <input
-            type="number"
+            type="text" inputMode="numeric" pattern="[0-9]*"
             min="0"
             value={cashFlowAmount}
-            onChange={(event) => setCashFlowAmount(event.target.value)}
+            onChange={(event) => setCashFlowAmount(event.target.value.replace(/\D/g, ""))}
             placeholder="0"
           />
         </label>
@@ -2852,10 +2854,10 @@ async function handleUpdateSettings(nextSettings) {
   <label>
     Uang Fisik di Laci Kasir
     <input
-      type="number"
+      type="text" inputMode="numeric" pattern="[0-9]*"
       min="0"
       value={actualClosingCash}
-      onChange={(event) => setActualClosingCash(event.target.value)}
+      onChange={(event) => setActualClosingCash(event.target.value.replace(/\D/g, ""))}
       placeholder="Masukkan jumlah uang di laci"
     />
   </label>
@@ -3895,10 +3897,10 @@ setIsPaymentOpen(false);
           <label>
             Diskon Rupiah
             <input
-              type="number"
+              type="text" inputMode="numeric" pattern="[0-9]*"
               min="0"
               value={discountAmount}
-              onChange={(event) => setDiscountAmount(event.target.value)}
+              onChange={(event) => setDiscountAmount(event.target.value.replace(/\D/g, ""))}
               placeholder="0"
               disabled={isCashierOpen === false || cart.length === 0}
             />
@@ -4115,10 +4117,10 @@ setIsPaymentOpen(false);
           <label className="payment-cash-field">
             {paymentMethod === "Hutang" ? "Dibayar Sekarang" : "Uang Diterima"}
             <input
-              type="number"
+              type="text" inputMode="numeric" pattern="[0-9]*"
               min="0"
               value={cashReceived}
-              onChange={(event) => setCashReceived(event.target.value)}
+              onChange={(event) => setCashReceived(event.target.value.replace(/\D/g, ""))}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && isPaymentValid) {
                   event.preventDefault();
@@ -5545,10 +5547,10 @@ function submitVariantForm(event) {
               <label>
                 Harga Jual
                 <input
-                  type="number"
+                  type="text" inputMode="numeric" pattern="[0-9]*"
                   min="1"
                   value={productPrice}
-                  onChange={(event) => setProductPrice(event.target.value)}
+                  onChange={(event) => setProductPrice(event.target.value.replace(/\D/g, ""))}
                   placeholder="Contoh: 24500"
                 />
               </label>
@@ -5713,10 +5715,10 @@ function submitVariantForm(event) {
         <label>
           Qty Multiplier
           <input
-            type="number"
+            type="text" inputMode="numeric" pattern="[0-9]*"
             min="1"
             value={variantQtyMultiplier}
-            onChange={(event) => setVariantQtyMultiplier(event.target.value)}
+            onChange={(event) => setVariantQtyMultiplier(event.target.value.replace(/\D/g, ""))}
             placeholder="Contoh: 10"
           />
         </label>
@@ -5724,10 +5726,10 @@ function submitVariantForm(event) {
         <label>
           Harga Jual Varian
           <input
-            type="number"
+            type="text" inputMode="numeric" pattern="[0-9]*"
             min="1"
             value={variantPrice}
-            onChange={(event) => setVariantPrice(event.target.value)}
+            onChange={(event) => setVariantPrice(event.target.value.replace(/\D/g, ""))}
             placeholder="Contoh: 9000"
           />
         </label>
@@ -5780,6 +5782,7 @@ function InventoryPage({ products, stockBatches, onAddStockBatch }) {
   });
   const [batchQty, setBatchQty] = useState("");
   const [batchCost, setBatchCost] = useState("");
+  const batchQtyInputRef = useRef(null);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [visibleSummaryCount, setVisibleSummaryCount] = useState(INVENTORY_PAGE_SIZE);
@@ -6279,7 +6282,12 @@ function exportStockBatchesCsv() {
                 Produk
                 <select
                   value={batchProductId}
-                  onChange={(event) => setBatchProductId(event.target.value)}
+                  onChange={(event) => {
+                    setBatchProductId(event.target.value);
+                    // Sesudah pilih produk, kursor langsung ke Qty supaya
+                    // ketikan angka tidak hilang karena fokus masih di select.
+                    requestAnimationFrame(() => batchQtyInputRef.current?.focus());
+                  }}
                 >
                   <option value="">Pilih produk</option>
                   {activeProducts.map((product) => (
@@ -6302,11 +6310,11 @@ function exportStockBatchesCsv() {
               <label>
                 Qty Masuk
                 <input
-                  type="number"
-                  inputMode="numeric"
+                  ref={batchQtyInputRef}
+                  type="text" inputMode="numeric" pattern="[0-9]*"
                   min="1"
                   value={batchQty}
-                  onChange={(event) => setBatchQty(event.target.value)}
+                  onChange={(event) => setBatchQty(event.target.value.replace(/\D/g, ""))}
                   placeholder="Contoh: 20"
                 />
               </label>
@@ -6314,11 +6322,10 @@ function exportStockBatchesCsv() {
               <label>
                 Harga Modal per Unit
                 <input
-                  type="number"
-                  inputMode="numeric"
+                  type="text" inputMode="numeric" pattern="[0-9]*"
                   min="1"
                   value={batchCost}
-                  onChange={(event) => setBatchCost(event.target.value)}
+                  onChange={(event) => setBatchCost(event.target.value.replace(/\D/g, ""))}
                   placeholder="Contoh: 20500"
                 />
               </label>
@@ -7789,10 +7796,10 @@ if (importConfirmation !== "IMPORT") {
           <label>
             Batas Stok Rendah
             <input
-              type="number"
+              type="text" inputMode="numeric" pattern="[0-9]*"
               min="0"
               value={lowStockThreshold}
-              onChange={(event) => setLowStockThreshold(event.target.value)}
+              onChange={(event) => setLowStockThreshold(event.target.value.replace(/\D/g, ""))}
               placeholder="Contoh: 10"
             />
           </label>
