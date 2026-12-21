@@ -686,6 +686,31 @@ function ClockPill() {
   return <div className="date-pill">{label}</div>;
 }
 
+// Konfirmasi tersimpan tanpa alert yang memblokir kasir (pola gerak UI
+// 21 Des 2026): toast singkat di bawah layar, hilang sendiri. Kegagalan
+// sinkron ke Supabase tetap memakai alert supaya tidak terlewat.
+function showTtmToast(message) {
+  window.dispatchEvent(
+    new CustomEvent("ttm:toast", { detail: { message: String(message) } })
+  );
+}
+
+// Sorot baris yang baru disimpan (produk / batch stok) supaya jelas baris
+// mana yang berubah. Kelas dilepas lagi; tidak mengubah data apa pun.
+function markSavedRow(savedKey) {
+  window.setTimeout(() => {
+    const row = document.querySelector(
+      '[data-saved-key="' + savedKey + '"]'
+    );
+    if (!row) return;
+    row.classList.remove("row-just-saved");
+    void row.offsetWidth;
+    row.classList.add("row-just-saved");
+    row.scrollIntoView({ block: "nearest" });
+    window.setTimeout(() => row.classList.remove("row-just-saved"), 1700);
+  }, 60);
+}
+
 function App() {
   const [activePage, setActivePage] = useState("cashier");
   const [theme, setTheme] = useState(() => {
@@ -731,6 +756,27 @@ function App() {
     });
   };
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // Toast konfirmasi singkat (lihat showTtmToast). Maksimal 3 bertumpuk,
+  // hilang sendiri dalam 2,6 detik, tidak menangkap klik/ketikan.
+  const [ttmToasts, setTtmToasts] = useState([]);
+  useEffect(() => {
+    const onToast = (event) => {
+      const id = Date.now() + Math.random();
+      const message = event.detail?.message || "";
+      if (!message) return;
+      setTtmToasts((current) => [...current.slice(-2), { id, message }]);
+      window.setTimeout(
+        () =>
+          setTtmToasts((current) =>
+            current.filter((toast) => toast.id !== id)
+          ),
+        2600
+      );
+    };
+    window.addEventListener("ttm:toast", onToast);
+    return () => window.removeEventListener("ttm:toast", onToast);
+  }, []);
 
   // Penjaga fokus global: berlaku di semua halaman, termasuk form stok.
   // Tanpa ini, sesudah jendela kehilangan fokus keyboard (mis. Electron
@@ -2264,10 +2310,10 @@ async function submitCashFlow(event) {
   try {
     await createCashFlowInSupabase(newCashFlow);
 
-    alert(
+    showTtmToast(
       cashFlowModalType === "in"
-        ? "Pemasukan berhasil dicatat dan tersimpan ke Supabase."
-        : "Pengeluaran berhasil dicatat dan tersimpan ke Supabase."
+        ? "Pemasukan tercatat dan tersimpan."
+        : "Pengeluaran tercatat dan tersimpan."
     );
   } catch (error) {
     console.error(error);
@@ -2913,6 +2959,19 @@ async function handleUpdateSettings(nextSettings) {
 ) : null}
         </section>
       </main>
+
+      {ttmToasts.length > 0 ? (
+        <div className="ttm-toast-stack" role="status" aria-live="polite">
+          {ttmToasts.map((toast) => (
+            <div className="ttm-toast" key={toast.id}>
+              <span className="ttm-toast-check" aria-hidden="true">
+                ✓
+              </span>
+              <span>{toast.message}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -3837,7 +3896,12 @@ setIsPaymentOpen(false);
 
         <div className="cart-items-scroll">
           {cart.length === 0 ? (
-            <div className="empty-cart">Keranjang masih kosong</div>
+            <div className="empty-cart">
+              Keranjang masih kosong
+              <span className="empty-state-hint">
+                Ketuk produk atau pindai barcode untuk mulai transaksi.
+              </span>
+            </div>
           ) : (
             cart.map((item) => {
               const cartProduct =
@@ -5099,8 +5163,9 @@ const filteredProducts = sortedProducts.filter((product) => {
       };
 
       onUpdateProduct(updatedProduct);
-      alert("Produk berhasil diperbarui.");
+      showTtmToast("Produk tersimpan: " + name);
       closeProductForm();
+      markSavedRow("product-" + updatedProduct.id);
       return;
     }
 
@@ -5117,8 +5182,9 @@ const filteredProducts = sortedProducts.filter((product) => {
     };
 
     onAddProduct(newProduct);
-    alert("Produk berhasil ditambahkan.");
+    showTtmToast("Produk ditambahkan: " + name);
     closeProductForm();
+    markSavedRow("product-" + newProduct.id);
   }
 
   function resetVariantForm() {
@@ -5181,7 +5247,7 @@ function submitVariantForm(event) {
     };
 
     onUpdateProductVariant(updatedVariant);
-    alert("Varian berhasil diperbarui.");
+    showTtmToast("Varian tersimpan: " + name);
     resetVariantForm();
     return;
   }
@@ -5196,7 +5262,7 @@ function submitVariantForm(event) {
   };
 
   onAddProductVariant(newVariant);
-  alert("Varian berhasil ditambahkan.");
+  showTtmToast("Varian ditambahkan: " + name);
   resetVariantForm();
 }
 
@@ -5275,7 +5341,7 @@ function submitVariantForm(event) {
   ).length;
 
   return (
-    <tr key={product.id} className={product.active ? "" : "inactive-product-row"}>
+    <tr key={product.id} data-saved-key={"product-" + product.id} className={product.active ? "" : "inactive-product-row"}>
                 <td>
                   <div className="product-name-with-photo">
                     <ProductPhoto product={product} size="thumb" />
@@ -5370,12 +5436,18 @@ function submitVariantForm(event) {
         {products.length === 0 ? (
   <div className="empty-state">
     Belum ada produk.
+    <span className="empty-state-hint">
+      Tekan tombol Tambah Produk untuk membuat produk pertama.
+    </span>
   </div>
 ) : null}
 
 {products.length > 0 && filteredProducts.length === 0 ? (
   <div className="empty-state">
     Tidak ada produk yang cocok dengan pencarian.
+    <span className="empty-state-hint">
+      Coba kata lain, atau kosongkan kolom pencarian.
+    </span>
   </div>
 ) : null}
       </div>
@@ -5951,9 +6023,10 @@ function submitStockBatch(event) {
 
   onAddStockBatch(newBatch);
 
-  alert("Batch stok berhasil ditambahkan: " + newBatch.batchCode);
+  showTtmToast("Batch stok tersimpan: " + newBatch.batchCode);
 
   closeBatchForm();
+  markSavedRow("batch-" + newBatch.id);
 }
 
 function closeBatchForm() {
@@ -6070,12 +6143,18 @@ function exportStockBatchesCsv() {
         </div>
 
         {recentBatches.length === 0 ? (
-          <div className="empty-state">Belum ada barang masuk.</div>
+          <div className="empty-state">
+            Belum ada barang masuk.
+            <span className="empty-state-hint">
+              Batch stok yang baru ditambahkan akan muncul di sini.
+            </span>
+          </div>
         ) : (
           <ol className="inventory-recent-list">
             {recentBatches.slice(0, visibleRecentCount).map((batch, index) => (
               <li
                 key={batch.id}
+                data-saved-key={"batch-" + batch.id}
                 className={
                   index === 0
                     ? "inventory-recent-item is-latest"
@@ -7597,7 +7676,7 @@ function SettingsPage({
 
     await onUpdateSettings(nextSettings);
 
-    alert("Pengaturan berhasil disimpan ke Supabase.");
+    showTtmToast("Pengaturan tersimpan.");
   } catch (error) {
     console.error("SAVE SETTINGS ERROR:", error);
     alert(

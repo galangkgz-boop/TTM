@@ -43,3 +43,5 @@
 
 /* --- Revisi layout penuh 17 Des 2026 (paling akhir) --- */
 @import "./pages/ui-revisi-penuh.css";
+/* --- Sentuhan pola gerak UI 21 Des 2026 (umpan balik cepat kasir) --- */
+@import "./components/motion-feedback.css";
