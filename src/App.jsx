@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import "./App.css";
 import "./styles/index.css";
 import { formatRupiah } from "./lib/format";
@@ -56,6 +57,7 @@ import {
 } from "./lib/barcode";
 import { beep } from "./lib/scanModel";
 import { createFocusGuard, withFocusRestore } from "./lib/focusGuard";
+import { BarChart3, Boxes, History, LayoutDashboard, Lock, Moon, Package, Settings, ShoppingCart, Sun } from "lucide-react";
 
 const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
 import {
@@ -663,6 +665,48 @@ function isActiveSalesTransaction(transaction) {
 
 function App() {
   const [activePage, setActivePage] = useState("cashier");
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem("ttm_theme") === "dark" ? "dark" : "light"; } catch { return "light"; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("ttm_theme", theme); } catch {}
+  }, [theme]);
+  const toggleTheme = (event) => {
+    const next = theme === "dark" ? "light" : "dark";
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || typeof document.startViewTransition !== "function") { setTheme(next); return; }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.documentElement.classList.add("theme-transitioning");
+    const transition = document.startViewTransition(() => flushSync(() => setTheme(next)));
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 620, easing: "cubic-bezier(.22,.61,.36,1)", pseudoElement: "::view-transition-new(root)" }
+      );
+    }).catch(() => {});
+    transition.finished.finally(() => document.documentElement.classList.remove("theme-transitioning"));
+  };
+
+  // Transisi pindah halaman smooth (permintaan Galang 17 Des 2026):
+  // View Transitions API bila tersedia, hormati prefers-reduced-motion,
+  // fallback ganti halaman langsung + animasi mount CSS di ui-revisi-penuh.css.
+  const navigateToPage = (pageId) => {
+    if (pageId === activePage) return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || typeof document.startViewTransition !== "function") {
+      setActivePage(pageId);
+      return;
+    }
+    document.startViewTransition(() => {
+      flushSync(() => setActivePage(pageId));
+    });
+  };
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   // Penjaga fokus global: berlaku di semua halaman, termasuk form stok.
@@ -774,19 +818,15 @@ try {
   const currentRole = currentProfile ? currentProfile.role : "cashier";
 
   const menus = [
-  { id: "dashboard", label: "Dashboard", roles: ["admin", "cashier"] },
-  { id: "cashier", label: "Kasir", roles: ["admin", "cashier"] },
-  { id: "products", label: "Produk", roles: ["admin"] },
-  { id: "inventory", label: "Stok", roles: ["admin"] },
-  {
-    id: "transactions",
-    label: "Riwayat",
-    badge: unsyncedTransactionCount,
-    roles: ["admin", "cashier"],
-  },
-  { id: "reports", label: "Laporan", roles: ["admin"] },
-  { id: "settings", label: "Pengaturan", roles: ["admin"] },
+  { id: "dashboard", label: "Dashboard", group: "Utama", icon: LayoutDashboard, roles: ["admin", "cashier"] },
+  { id: "cashier", label: "Kasir", group: "Utama", icon: ShoppingCart, roles: ["admin", "cashier"] },
+  { id: "products", label: "Produk", group: "Kelola", icon: Package, roles: ["admin"] },
+  { id: "inventory", label: "Stok", group: "Kelola", icon: Boxes, roles: ["admin"] },
+  { id: "transactions", label: "Riwayat", group: "Pantau", icon: History, badge: unsyncedTransactionCount, roles: ["admin", "cashier"] },
+  { id: "reports", label: "Laporan", group: "Pantau", icon: BarChart3, roles: ["admin"] },
+  { id: "settings", label: "Pengaturan", group: "Sistem", icon: Settings, roles: ["admin"] },
 ].filter((menu) => menu.roles.includes(currentRole));
+  const menuGroups = [...new Set(menus.map((m) => m.group))];
 
   const activeMenu = menus.find((menu) => menu.id === activePage);
   const pageTitle = activeMenu ? activeMenu.label : "Kasir";
@@ -2468,34 +2508,42 @@ async function handleUpdateSettings(nextSettings) {
   onClick={() => setIsMobileSidebarOpen(false)}
 />
 
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-logo">TTM</div>
-          <div>
-            <h1>{settings.storeName}</h1>
-            <p>POS Online</p>
-          </div>
+      <aside className="sidebar sidebar-rail">
+        <div className="brand" role="img" aria-label={settings.storeName} data-tooltip={settings.storeName}>
+          <div className="brand-logo" aria-hidden="true">TTM</div>
         </div>
 
-        <nav className="menu-list">
-          {menus.map((menu) => (
-            <button
-  key={menu.id}
-  type="button"
-  className={activePage === menu.id ? "menu-item active" : "menu-item"}
-  onClick={() => {
-  setActivePage(menu.id);
-  setIsMobileSidebarOpen(false);
-}}
->
-  <span>{menu.label}</span>
-
-  {menu.badge > 0 ? (
-    <strong className="nav-badge">{menu.badge}</strong>
-  ) : null}
-</button>
+        <nav className="menu-list" aria-label="Menu utama">
+          {menuGroups.map((group) => (
+            <div className="menu-group" key={group}>
+              {menus.filter((m)=>m.group===group).map((menu) => {
+                const Icon = menu.icon;
+                return (
+                  <button key={menu.id} type="button" className={activePage===menu.id?"menu-item active":"menu-item"}
+                    aria-label={menu.badge>0 ? `${menu.label}, ${menu.badge} belum sinkron` : menu.label}
+                    aria-current={activePage===menu.id ? "page" : undefined}
+                    data-tooltip={menu.label}
+                    onClick={()=>{ navigateToPage(menu.id); setIsMobileSidebarOpen(false); }}>
+                    <Icon size={21} strokeWidth={2.1} aria-hidden="true" />
+                    {menu.badge>0 ? <strong className="nav-badge" aria-hidden="true">{menu.badge}</strong> : null}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
+        <div className="sidebar-footer">
+          <div className="sidebar-profile" role="img"
+            aria-label={`${currentProfile?.name || "Pengguna TTM"}, ${currentProfile?.role === "admin" ? "Admin" : "Kasir"}`}
+            data-tooltip={`${currentProfile?.name || "Pengguna TTM"} · ${currentProfile?.role === "admin" ? "Admin" : "Kasir"}`}>
+            <span className="profile-avatar" aria-hidden="true">{(currentProfile?.name || "T").trim().slice(0,1).toUpperCase()}</span>
+          </div>
+          <button type="button" className="theme-toggle" onClick={toggleTheme}
+            aria-label={theme==="dark"?"Ganti mode terang":"Ganti mode gelap"}
+            data-tooltip={theme==="dark"?"Mode terang":"Mode gelap"}>
+            {theme==="dark" ? <Sun size={20}/> : <Moon size={20}/>}
+          </button>
+        </div>
       </aside>
 
       <main className="main-content">
@@ -2547,7 +2595,7 @@ async function handleUpdateSettings(nextSettings) {
 </div>
         </header>
 
-        <section className="page-card">
+        <section className="page-card" key={activePage}>
           {activePage === "dashboard" ? (
             <DashboardPage
   transactions={transactions}
@@ -2557,10 +2605,10 @@ async function handleUpdateSettings(nextSettings) {
   cashierSession={cashierSession}
   onOpenCashierSession={openOpenCashierModal}
   onCloseCashierSession={closeCashierSession}
-  onOpenCashierPage={() => setActivePage("cashier")}
+  onOpenCashierPage={() => navigateToPage("cashier")}
   onOpenCashInModal={() => openCashFlowModal("in")}
   onOpenCashOutModal={() => openCashFlowModal("out")}
-  onOpenSettings={() => setActivePage("settings")}
+  onOpenSettings={() => navigateToPage("settings")}
 />
           ) : null}
 
@@ -4433,7 +4481,7 @@ const compactRupiah = (value) =>
   }).format(Number(value || 0));
 
   return (
-    <div>
+    <div className="dashboard-page">
       <div className="dashboard-header">
   <div className="dashboard-hero-grid">
     <div className="cashier-command-panel">
@@ -4547,82 +4595,28 @@ const compactRupiah = (value) =>
     </div>
   </div>
 
-  <div className="dashboard-title-row">
-    <h3>Dashboard</h3>
-    <p className="muted">
-      Ringkasan performa toko hari ini berdasarkan transaksi dan stok FIFO.
-    </p>
-  </div>
 </div>
 
-      <div className="dashboard-summary">
-        <div>
+      <div className="dashboard-summary dashboard-summary-primary">
+        <div className="kpi-hero">
           <span>Omzet Hari Ini</span>
           <strong>{formatRupiah(todayRevenue)}</strong>
+          <small>{todayTransactions.length} transaksi hari ini</small>
         </div>
-
         <div>
           <span>Profit FIFO Hari Ini</span>
           <strong>{formatRupiah(todayProfit)}</strong>
+          <small>Margin {todayMarginPercent.toFixed(1).replace(".", ",")}% dari omzet</small>
         </div>
-
         <div>
           <span>Transaksi Hari Ini</span>
           <strong>{todayTransactions.length}</strong>
+          <small>{todayFifoQty} qty FIFO keluar</small>
         </div>
-
-        <div>
-          <span>Qty FIFO Keluar</span>
-          <strong>{todayFifoQty}</strong>
-        </div>
-
-        <div>
-          <span>Diskon Hari Ini</span>
-          <strong>{formatRupiah(todayDiscount)}</strong>
-        </div>
-
-        <div>
-          <span>Total Riwayat Transaksi</span>
-          <strong>{transactions.length}</strong>
-        </div>
-
-        <div>
-  <span>Status Supabase</span>
-  <strong>{settings.autoLoadSupabase ? "Auto Load ON" : "Auto Load OFF"}</strong>
-  <small>
-    {unsyncedTransactions.length > 0
-      ? failedTransactions.length +
-        " gagal, " +
-        pendingTransactions.length +
-        " pending"
-      : "Semua transaksi lokal aman"}
-  </small>
-</div>
-
-<div>
-  <span>Produk Stok Rendah</span>
-  <strong>{lowStockCount + emptyStockCount}</strong>
-  <small>
-    Batas stok {settings.lowStockThreshold} atau kurang
-  </small>
-</div>
-
-        <div>
-          <span>Nilai Stok FIFO</span>
-          <strong>{formatRupiah(inventoryValue)}</strong>
-          <small>Modal stok aktif yang masih tersisa</small>
-        </div>
-
-        <div>
-          <span>Total Unit Stok</span>
-          <strong>{totalStockUnits.toLocaleString("id-ID")}</strong>
-          <small>{activeStockProducts.length} produk aktif</small>
-        </div>
-
-        <div>
-          <span>Margin Hari Ini</span>
-          <strong>{todayMarginPercent.toFixed(1).replace(".", ",")}%</strong>
-          <small>Profit FIFO dari omzet hari ini</small>
+        <div className={lowStockCount + emptyStockCount > 0 ? "kpi-alert" : ""}>
+          <span>Produk Stok Rendah / Habis</span>
+          <strong>{lowStockCount + emptyStockCount}</strong>
+          <small>Batas stok {settings.lowStockThreshold} atau kurang</small>
         </div>
       </div>
 
@@ -4685,6 +4679,19 @@ const compactRupiah = (value) =>
             </div>
           </div>
         </section>
+      </div>
+
+      <div className="dashboard-summary dashboard-summary-secondary">
+        <div><span>Nilai Stok FIFO</span><strong>{formatRupiah(inventoryValue)}</strong></div>
+        <div><span>Total Unit Stok</span><strong>{totalStockUnits.toLocaleString("id-ID")}</strong><small>{activeStockProducts.length} produk aktif</small></div>
+        <div><span>Qty FIFO Keluar</span><strong>{todayFifoQty}</strong></div>
+        <div><span>Diskon Hari Ini</span><strong>{formatRupiah(todayDiscount)}</strong></div>
+        <div><span>Total Riwayat Transaksi</span><strong>{transactions.length}</strong></div>
+        <div>
+          <span>Status Supabase</span>
+          <strong>{settings.autoLoadSupabase ? "Auto Load ON" : "Auto Load OFF"}</strong>
+          <small>{unsyncedTransactions.length > 0 ? failedTransactions.length + " gagal, " + pendingTransactions.length + " pending" : "Semua transaksi lokal aman"}</small>
+        </div>
       </div>
 
       {unsyncedTransactions.length > 0 ? (
@@ -5747,6 +5754,15 @@ function submitVariantForm(event) {
   );
 }
 
+const INVENTORY_PAGE_SIZE = 50;
+const INVENTORY_DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+});
+const INVENTORY_COLLATOR = new Intl.Collator("id-ID", {
+  sensitivity: "base",
+  numeric: true,
+});
+
 function InventoryPage({ products, stockBatches, onAddStockBatch }) {
 
   const [isBatchFormOpen, setIsBatchFormOpen] = useState(false);
@@ -5756,126 +5772,108 @@ function InventoryPage({ products, stockBatches, onAddStockBatch }) {
   });
   const [batchQty, setBatchQty] = useState("");
   const [batchCost, setBatchCost] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [visibleSummaryCount, setVisibleSummaryCount] = useState(INVENTORY_PAGE_SIZE);
+  const [visibleBatchCount, setVisibleBatchCount] = useState(INVENTORY_PAGE_SIZE);
 
-  const activeProducts = products.filter((product) => product.active);
+  // Debounce pencarian: tabel tidak dihitung ulang tiap ketikan.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchInput.trim().toLowerCase()), 200);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  const productStockSummary = activeProducts
-    .map((product) => {
-      const productBatches = stockBatches.filter(
-        (batch) => batch.productId === product.id
-      );
+  useEffect(() => {
+    setVisibleSummaryCount(INVENTORY_PAGE_SIZE);
+    setVisibleBatchCount(INVENTORY_PAGE_SIZE);
+  }, [searchQuery]);
 
-      const totalStock = productBatches.reduce(
-        (total, batch) => total + Number(batch.qtyRemaining || 0),
-        0
-      );
+  const activeProducts = useMemo(
+    () => products.filter((product) => product.active),
+    [products]
+  );
 
-      const totalStockValue = productBatches.reduce(
-        (total, batch) =>
-          total + Number(batch.qtyRemaining || 0) * Number(batch.cost || 0),
-        0
-      );
-
-      function exportStockBatchesCsv() {
-  if (stockBatches.length === 0) {
-    alert("Belum ada batch stok untuk diexport.");
-    return;
-  }
-
-  const rows = [
-    [
-      "Produk",
-      "Kategori",
-      "Kode Batch",
-      "Tanggal Masuk",
-      "Harga Modal",
-      "Qty Awal",
-      "Qty Sisa",
-      "Nilai Stok Sisa",
-      "Status",
-    ],
-  ];
-
-  stockBatches.forEach((batch) => {
-    const product = products.find((item) => item.id === batch.productId);
-    const qtyRemaining = Number(batch.qtyRemaining || 0);
-    const cost = Number(batch.cost || 0);
-
-    rows.push([
-      product ? product.name : "Produk tidak ditemukan",
-      product ? product.category : "-",
-      batch.batchCode,
-      batch.purchaseDate,
-      cost,
-      batch.qtyInitial,
-      qtyRemaining,
-      qtyRemaining * cost,
-      qtyRemaining > 0 ? "Aktif" : "Habis",
-    ]);
-  });
-
-  const now = new Date();
-  const filename =
-    "stok-fifo-ttm-" +
-    now.getFullYear() +
-    "-" +
-    String(now.getMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(now.getDate()).padStart(2, "0") +
-    ".csv";
-
-  downloadCsvFile(filename, rows);
-}
-
-      return {
-        id: product.id,
-        name: product.name,
-        category: product.category,
-        totalStock: totalStock,
-        totalStockValue: totalStockValue,
-        batchCount: productBatches.length,
+  // Satu lintasan atas batch (dulu: filter seluruh batch untuk tiap produk,
+  // dihitung ulang setiap render termasuk saat mengetik Qty/Harga di modal).
+  const productStockSummary = useMemo(() => {
+    const aggregateByProductId = new Map();
+    for (const batch of stockBatches) {
+      const qtyRemaining = Number(batch.qtyRemaining || 0);
+      const aggregate = aggregateByProductId.get(batch.productId) || {
+        totalStock: 0,
+        totalStockValue: 0,
+        batchCount: 0,
       };
-    })
-    .sort((a, b) =>
-  String(a.name || "").localeCompare(String(b.name || ""), "id-ID", {
-    sensitivity: "base",
-    numeric: true,
-  })
-);
+      aggregate.totalStock += qtyRemaining;
+      aggregate.totalStockValue += qtyRemaining * Number(batch.cost || 0);
+      aggregate.batchCount += 1;
+      aggregateByProductId.set(batch.productId, aggregate);
+    }
 
-  const sortedBatches = stockBatches
-    .map((batch) => {
-      const product = products.find((item) => item.id === batch.productId);
+    return activeProducts
+      .map((product) => {
+        const aggregate = aggregateByProductId.get(product.id) || {
+          totalStock: 0,
+          totalStockValue: 0,
+          batchCount: 0,
+        };
+        return {
+          id: product.id,
+          name: product.name,
+          category: product.category,
+          totalStock: aggregate.totalStock,
+          totalStockValue: aggregate.totalStockValue,
+          batchCount: aggregate.batchCount,
+        };
+      })
+      .sort((a, b) =>
+        INVENTORY_COLLATOR.compare(String(a.name || ""), String(b.name || ""))
+      );
+  }, [activeProducts, stockBatches]);
 
-      return {
-        ...batch,
-        productName: product ? product.name : "Produk tidak ditemukan",
-        productCategory: product ? product.category : "-",
-      };
-    })
-    .sort((a, b) => {
-      const productCompare = String(a.productName || "").localeCompare(
-  String(b.productName || ""),
-  "id-ID",
-  {
-    sensitivity: "base",
-    numeric: true,
-  }
-);
+  const sortedBatches = useMemo(() => {
+    const productById = new Map(products.map((product) => [product.id, product]));
+    return stockBatches
+      .map((batch) => {
+        const product = productById.get(batch.productId);
+        return {
+          ...batch,
+          productName: product ? product.name : "Produk tidak ditemukan",
+          productCategory: product ? product.category : "-",
+        };
+      })
+      .sort((a, b) => {
+        const productCompare = INVENTORY_COLLATOR.compare(
+          String(a.productName || ""),
+          String(b.productName || "")
+        );
+        if (productCompare !== 0) {
+          return productCompare;
+        }
+        const dateA = new Date(a.purchaseDate).getTime();
+        const dateB = new Date(b.purchaseDate).getTime();
+        if (dateA !== dateB) {
+          return dateA - dateB;
+        }
+        return Number(a.id) - Number(b.id);
+      });
+  }, [products, stockBatches]);
 
-      if (productCompare !== 0) {
-        return productCompare;
-      }
+  const filteredSummary = useMemo(() => {
+    if (!searchQuery) return productStockSummary;
+    return productStockSummary.filter((product) =>
+      `${product.name} ${product.category}`.toLowerCase().includes(searchQuery)
+    );
+  }, [productStockSummary, searchQuery]);
 
-      const dateA = new Date(a.purchaseDate).getTime();
-      const dateB = new Date(b.purchaseDate).getTime();
-
-      if (dateA !== dateB) {
-        return dateA - dateB;
-      }
-
-      return Number(a.id) - Number(b.id);
-    });
+  const filteredBatches = useMemo(() => {
+    if (!searchQuery) return sortedBatches;
+    return sortedBatches.filter((batch) =>
+      `${batch.productName} ${batch.productCategory} ${batch.batchCode}`
+        .toLowerCase()
+        .includes(searchQuery)
+    );
+  }, [sortedBatches, searchQuery]);
 
   const totalAllStock = productStockSummary.reduce(
     (total, product) => total + product.totalStock,
@@ -6044,6 +6042,16 @@ function exportStockBatchesCsv() {
         </div>
       </div>
 
+      <div className="inventory-search">
+        <input
+          type="search"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Cari produk, kategori, atau kode batch..."
+          aria-label="Cari stok"
+        />
+      </div>
+
       <div className="inventory-section">
         <div className="section-title">
           <h4>Ringkasan Stok per Produk</h4>
@@ -6063,7 +6071,7 @@ function exportStockBatchesCsv() {
             </thead>
 
             <tbody>
-              {productStockSummary.map((product) => (
+              {filteredSummary.slice(0, visibleSummaryCount).map((product) => (
                 <tr key={product.id}>
                   <td>{product.name}</td>
                   <td>{product.category}</td>
@@ -6077,6 +6085,15 @@ function exportStockBatchesCsv() {
             </tbody>
           </table>
         </div>
+        {filteredSummary.length > visibleSummaryCount ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setVisibleSummaryCount((count) => count + INVENTORY_PAGE_SIZE)}
+          >
+            Tampilkan lebih banyak ({visibleSummaryCount} dari {filteredSummary.length} produk)
+          </button>
+        ) : null}
       </div>
 
       <div className="inventory-section">
@@ -6100,7 +6117,7 @@ function exportStockBatchesCsv() {
             </thead>
 
             <tbody>
-              {sortedBatches.map((batch) => {
+              {filteredBatches.slice(0, visibleBatchCount).map((batch) => {
                 const qtyRemaining = Number(batch.qtyRemaining || 0);
                 const isEmpty = qtyRemaining <= 0;
 
@@ -6112,9 +6129,7 @@ function exportStockBatchesCsv() {
                     </td>
                     <td>{batch.batchCode}</td>
                     <td>
-                      {new Date(batch.purchaseDate).toLocaleDateString("id-ID", {
-                        dateStyle: "medium",
-                      })}
+                      {INVENTORY_DATE_FORMATTER.format(new Date(batch.purchaseDate))}
                     </td>
                     <td>{formatRupiah(batch.cost)}</td>
                     <td>{batch.qtyInitial}</td>
@@ -6133,10 +6148,20 @@ function exportStockBatchesCsv() {
           </table>
         </div>
 
-        {sortedBatches.length === 0 ? (
+        {filteredBatches.length === 0 ? (
           <div className="empty-state">
-            Belum ada batch stok.
+            {searchQuery ? "Tidak ada batch yang cocok dengan pencarian." : "Belum ada batch stok."}
           </div>
+        ) : null}
+
+        {filteredBatches.length > visibleBatchCount ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setVisibleBatchCount((count) => count + INVENTORY_PAGE_SIZE)}
+          >
+            Tampilkan lebih banyak ({visibleBatchCount} dari {filteredBatches.length} batch)
+          </button>
         ) : null}
       </div>
 
