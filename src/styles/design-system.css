@@ -199,3 +199,6 @@ button:not(:disabled):not(.mobile-sidebar-backdrop):active{
 .dashboard-list-item>div{text-align:left;min-width:0}
 .dashboard-list-item strong,.dashboard-list-item p{text-align:left}
 .dashboard-list-item>span{flex:none}
+.dashboard-list-item{flex-direction:row!important;align-items:center!important;justify-content:space-between!important;text-align:left!important}
+.dashboard-list-item>div{flex:1 1 auto;text-align:left!important}
+.dashboard-list-item>span{align-self:center}
