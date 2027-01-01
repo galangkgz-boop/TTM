@@ -1,0 +1,11 @@
+{
+  "name": "Toko Telon Mindi POS",
+  "short_name": "Telon Mindi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b2a44",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
