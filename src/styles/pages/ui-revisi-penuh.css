@@ -470,3 +470,4 @@ html[data-theme="dark"] .cart-summary-sticky,html[data-theme="dark"] .cart-summa
   .app-shell.is-sidebar-expanded .sidebar-rail .theme-toggle{width:100%}
 }
 @media (max-width:900px){.sidebar-toggle{display:none}}
+.brand-logo-img{width:260px;max-width:92%;border-radius:18px}
