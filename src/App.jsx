@@ -3042,6 +3042,19 @@ const [isScanOpen, setIsScanOpen] = useState(false);
 const [barcodeNotice, setBarcodeNotice] = useState(null); // { text, ok }
 // HP: keranjang tampil sebagai lembar bawah (hanya tampilan)
 const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+const [cartDragY, setCartDragY] = useState(null);
+const cartTouchStartY = useRef(null);
+const onCartBarTouchStart = (event) => { cartTouchStartY.current = event.touches[0].clientY; };
+const onCartBarTouchMove = (event) => {
+  if (cartTouchStartY.current === null || cart.length === 0) return;
+  const dy = cartTouchStartY.current - event.touches[0].clientY;
+  if (dy > 8) setCartDragY(Math.min(dy, 320));
+};
+const onCartBarTouchEnd = () => {
+  if (cartDragY !== null && cartDragY > 56) setIsMobileCartOpen(true);
+  setCartDragY(null);
+  cartTouchStartY.current = null;
+};
 const searchInputRef = useRef(null);
 const focusGuardRef = useRef(null);
 const cashierModalOpenRef = useRef(false);
@@ -3901,7 +3914,7 @@ setIsPaymentOpen(false);
         onClick={() => setIsMobileCartOpen(false)}
       />
 
-      <aside className="cashier-cart-panel">
+      <aside className="cashier-cart-panel" style={cartDragY !== null ? { transform: "translateY(calc(105% - " + cartDragY + "px))", transition: "none" } : undefined}>
         <div className="cart-header">
           <div>
             <h3>Keranjang</h3>
@@ -4032,7 +4045,11 @@ setIsPaymentOpen(false);
       </aside>
     </div>
 
-    <div className={"mobile-cart-bar" + (cart.length === 0 ? " is-empty" : "")}>
+    <div className={"mobile-cart-bar" + (cart.length === 0 ? " is-empty" : "")}
+      onTouchStart={onCartBarTouchStart}
+      onTouchMove={onCartBarTouchMove}
+      onTouchEnd={onCartBarTouchEnd}
+      onTouchCancel={onCartBarTouchEnd}>
       <button
         type="button"
         className="mobile-cart-bar-info"

@@ -654,7 +654,7 @@
   }
 
   .mobile-cart-bar-info span::after {
-    content: "  • ketuk untuk lihat";
+    content: "  • ketuk / geser ke atas";
     font-weight: 500;
   }
 

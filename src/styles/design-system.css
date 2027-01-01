@@ -202,3 +202,5 @@ button:not(:disabled):not(.mobile-sidebar-backdrop):active{
 .dashboard-list-item{flex-direction:row!important;align-items:center!important;justify-content:space-between!important;text-align:left!important}
 .dashboard-list-item>div{flex:1 1 auto;text-align:left!important}
 .dashboard-list-item>span{align-self:center}
+.mobile-cart-bar{touch-action:pan-x}
+.cashier-cart-panel{transition:transform .32s cubic-bezier(.2,.8,.25,1)}
