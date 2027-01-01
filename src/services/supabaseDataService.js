@@ -1015,3 +1015,25 @@ export async function deactivateScanRefsInSupabase(ids) {
 
   return data || [];
 }
+
+export async function updateTransactionDebtInSupabase(transaction) {
+  const { error } = await supabase
+    .from("transactions")
+    .update({
+      payment_status: transaction.paymentStatus || "paid",
+      paid_amount: transaction.paidAmount || 0,
+      debt_amount: transaction.debtAmount || 0,
+    })
+    .eq("code", transaction.code);
+  if (error) throw error;
+}
+
+export async function fetchCashFlowsFromSupabase() {
+  const { data, error } = await supabase
+    .from("cash_flows")
+    .select(CASH_FLOW_COLUMNS)
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (error) throw error;
+  return data || [];
+}

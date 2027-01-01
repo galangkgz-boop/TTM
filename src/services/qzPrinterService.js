@@ -191,8 +191,16 @@ const cashForReceipt =
 receiptLines.push(padLine("Subtotal", money(transaction.subtotal)));
 receiptLines.push(padLine("Diskon", money(transaction.discount)));
 receiptLines.push(padLine("TOTAL", money(totalValue)));
-receiptLines.push(padLine("Tunai", money(cashForReceipt)));
-receiptLines.push(padLine("Kembali", money(changeValue)));
+if (Number(transaction.debtAmount || 0) > 0) {
+  receiptLines.push(padLine("Dibayar", money(transaction.paidAmount || 0)));
+  receiptLines.push(padLine("SISA HUTANG", money(transaction.debtAmount || 0)));
+  receiptLines.push(padLine("Status", "BELUM LUNAS"));
+  if (transaction.customerName) receiptLines.push(padLine("Pelanggan", transaction.customerName));
+  if (transaction.debtNote) receiptLines.push("Catatan: " + transaction.debtNote);
+} else {
+  receiptLines.push(padLine("Tunai", money(cashForReceipt)));
+  receiptLines.push(padLine("Kembali", money(changeValue)));
+}
   receiptLines.push(line());
 
   receiptLines.push(centerText(receiptNote));

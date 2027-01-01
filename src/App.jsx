@@ -13,6 +13,7 @@ import {
   fetchStoreSettingsFromSupabase,
   createTransactionInSupabase,
   cancelTransactionInSupabase,
+  updateTransactionDebtInSupabase,
   updateStockBatchesInSupabase,
   fetchTransactionsFromSupabase,
   updateUsedStockBatchesInSupabase,
@@ -26,6 +27,7 @@ import {
   fetchOpenCashierSessionFromSupabase,
   fetchCashFlowsBySessionFromSupabase,
   createCashFlowInSupabase,
+  fetchCashFlowsFromSupabase,
   createCashierClosingInSupabase,
   fetchCashierClosingsFromSupabase,
   latestUpdatedAt,
@@ -892,6 +894,7 @@ try {
   { id: "products", label: "Produk", group: "Kelola", icon: Package, roles: ["admin"] },
   { id: "inventory", label: "Stok", group: "Kelola", icon: Boxes, roles: ["admin"] },
   { id: "transactions", label: "Riwayat", group: "Pantau", icon: History, badge: unsyncedTransactionCount, roles: ["admin", "cashier"] },
+  { id: "debts", label: "Hutang", group: "Pantau", icon: History, roles: ["admin", "cashier"] },
   { id: "reports", label: "Laporan", group: "Pantau", icon: BarChart3, roles: ["admin"] },
   { id: "settings", label: "Pengaturan", group: "Sistem", icon: Settings, roles: ["admin"] },
 ].filter((menu) => menu.roles.includes(currentRole));
@@ -1077,7 +1080,7 @@ useEffect(() => {
 
 useEffect(() => {
   // Riwayat lama baru diunduh (sekali) saat halaman Riwayat/Laporan dibuka.
-  if (isUnlocked === true && (activePage === "transactions" || activePage === "reports")) {
+  if (isUnlocked === true && (activePage === "transactions" || activePage === "reports" || activePage === "debts")) {
     loadOlderTransactionHistoryOnce();
   }
 }, [isUnlocked, activePage]);
@@ -2708,6 +2711,10 @@ async function handleUpdateSettings(nextSettings) {
   />
 ) : null}
 
+          {activePage === "debts" ? (
+  <DebtsPage transactions={transactions} onUpdateTransactions={setTransactions} />
+          ) : null}
+
           {activePage === "reports" ? (
   <ReportsPage
     transactions={transactions}
@@ -4319,6 +4326,8 @@ function DashboardPage({
   onOpenCashOutModal,
   onOpenSettings,
 }) {
+  const [productSearchToday, setProductSearchToday] = useState("");
+  const [showAllProductsToday, setShowAllProductsToday] = useState(false);
   const today = new Date();
 
   const startOfToday = new Date(
@@ -4391,9 +4400,18 @@ function DashboardPage({
     });
   });
 
-  const topProductsToday = Object.values(productSalesMap)
-    .sort((a, b) => b.qty - a.qty)
-    .slice(0, 5);
+  const allProductsToday = Object.values(productSalesMap).sort(
+    (a, b) => b.qty - a.qty
+  );
+  const searchedProductsToday = productSearchToday.trim()
+    ? allProductsToday.filter((product) =>
+        product.name.toLowerCase().includes(productSearchToday.trim().toLowerCase())
+      )
+    : allProductsToday;
+  const topProductsToday =
+    productSearchToday.trim() || showAllProductsToday
+      ? searchedProductsToday
+      : searchedProductsToday.slice(0, 5);
 
   const lowStockProducts = products
     .filter((product) => product.active)
@@ -4784,9 +4802,10 @@ const compactRupiah = (value) =>
       <div className="dashboard-grid">
         <div className="dashboard-section">
           <div className="section-title">
-            <h4>Produk / Varian Terlaris Hari Ini</h4>
-            <p>Berdasarkan qty jual hari ini.</p>
+            <h4>Penjualan Produk Hari Ini</h4>
+            <p>Cari nama barang, misalnya es kristal, untuk lihat laku berapa hari ini.</p>
           </div>
+          <input type="search" value={productSearchToday} onChange={(event) => setProductSearchToday(event.target.value)} placeholder="Cari produk hari ini..." aria-label="Cari produk yang terjual hari ini" style={{ width: "100%", padding: "10px 12px", marginBottom: 10, borderRadius: 10 }} />
 
           <div className="dashboard-list">
             {topProductsToday.map((product, index) => (
@@ -4806,8 +4825,13 @@ const compactRupiah = (value) =>
 
             {topProductsToday.length === 0 ? (
               <div className="empty-state">
-                Belum ada penjualan hari ini.
+                {productSearchToday.trim() ? "Produk itu belum ada yang laku hari ini." : "Belum ada penjualan hari ini."}
               </div>
+            ) : null}
+            {!productSearchToday.trim() && allProductsToday.length > 5 ? (
+              <button type="button" className="secondary-button" onClick={() => setShowAllProductsToday(!showAllProductsToday)}>
+                {showAllProductsToday ? "Tampilkan 5 teratas saja" : "Lihat semua " + allProductsToday.length + " produk laku hari ini"}
+              </button>
             ) : null}
           </div>
         </div>
@@ -7133,15 +7157,20 @@ function ReceiptModal({ transaction, settings, onClose }) {
               <strong>{formatRupiah(transaction.total || 0)}</strong>
             </div>
 
-            <div>
-              <span>Tunai</span>
-              <strong>{formatRupiah(transaction.cashReceived || 0)}</strong>
-            </div>
-
-            <div>
-              <span>Kembali</span>
-              <strong>{formatRupiah(transaction.change || 0)}</strong>
-            </div>
+            {Number(transaction.debtAmount || 0) > 0 ? (
+              <>
+                <div><span>Dibayar</span><strong>{formatRupiah(transaction.paidAmount || 0)}</strong></div>
+                <div className="receipt-grand-total"><span>SISA HUTANG</span><strong>{formatRupiah(transaction.debtAmount || 0)}</strong></div>
+                <div><span>Status</span><strong>BELUM LUNAS</strong></div>
+                {transaction.customerName ? <div><span>Pelanggan</span><strong>{transaction.customerName}</strong></div> : null}
+                {transaction.debtNote ? <div><span>Catatan</span><strong>{transaction.debtNote}</strong></div> : null}
+              </>
+            ) : (
+              <>
+                <div><span>Tunai</span><strong>{formatRupiah(transaction.cashReceived || 0)}</strong></div>
+                <div><span>Kembali</span><strong>{formatRupiah(transaction.change || 0)}</strong></div>
+              </>
+            )}
           </div>
 
           <div className="receipt-line" />
@@ -7183,8 +7212,77 @@ function ReceiptModal({ transaction, settings, onClose }) {
   );
 }
 
+
+function DebtsPage({ transactions, onUpdateTransactions }) {
+  const [search, setSearch] = useState("");
+  const [savingCode, setSavingCode] = useState("");
+  const debts = transactions
+    .filter((t) => isActiveSalesTransaction(t) && Number(t.debtAmount || 0) > 0)
+    .filter((t) => !search.trim() || (t.customerName || "").toLowerCase().includes(search.trim().toLowerCase()) || (t.code || "").toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+  const totalDebt = debts.reduce((sum, t) => sum + Number(t.debtAmount || 0), 0);
+  const byCustomer = {};
+  debts.forEach((t) => { const k = t.customerName || "Tanpa nama"; byCustomer[k] = (byCustomer[k] || 0) + Number(t.debtAmount || 0); });
+
+  async function payDebt(transaction, payAll) {
+    const owed = Number(transaction.debtAmount || 0);
+    let amount = owed;
+    if (!payAll) {
+      const input = window.prompt("Bayar berapa untuk " + (transaction.customerName || transaction.code) + "? Sisa hutang " + formatRupiah(owed), String(owed));
+      if (input === null) return;
+      amount = Number(String(input).replace(/[^0-9]/g, ""));
+      if (!amount || amount <= 0) { alert("Nominal bayar tidak valid."); return; }
+      amount = Math.min(amount, owed);
+    } else if (!window.confirm("Lunasi hutang " + (transaction.customerName || "") + " sebesar " + formatRupiah(owed) + "?")) return;
+    const updated = { ...transaction, debtAmount: owed - amount, paidAmount: Number(transaction.paidAmount || 0) + amount, paymentStatus: owed - amount > 0 ? "partial" : "paid" };
+    setSavingCode(transaction.code);
+    try {
+      await updateTransactionDebtInSupabase(updated);
+      onUpdateTransactions((prev) => prev.map((t) => (t.code === transaction.code ? updated : t)));
+    } catch (error) {
+      alert("Gagal menyimpan pembayaran hutang: " + (error?.message || error));
+    } finally { setSavingCode(""); }
+  }
+
+  return (
+    <div>
+      <div className="reports-header"><div><h3>Hutang Pelanggan</h3>
+      <p className="muted">Semua transaksi kasir yang dibayar Hutang dan belum lunas. Total belum lunas: <strong>{formatRupiah(totalDebt)}</strong> dari {debts.length} transaksi.</p></div></div>
+      <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama pelanggan..." aria-label="Cari hutang pelanggan" style={{ width: "100%", maxWidth: 420, padding: "10px 12px", marginBottom: 12, borderRadius: 10 }} />
+      {Object.keys(byCustomer).length ? (
+        <div className="reports-summary">{Object.entries(byCustomer).sort((a,b)=>b[1]-a[1]).map(([name,total]) => (
+          <div key={name}><span>{name}</span><strong>{formatRupiah(total)}</strong></div>))}</div>
+      ) : null}
+      <div className="reports-section"><div className="reports-table-wrap"><table className="reports-table">
+        <thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Kode</th><th>Total Belanja</th><th>Sudah Dibayar</th><th>Sisa Hutang</th><th>Catatan</th><th>Aksi</th></tr></thead>
+        <tbody>{debts.map((t) => (
+          <tr key={t.code}>
+            <td>{new Date(t.date).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}</td>
+            <td><strong>{t.customerName || "Tanpa nama"}</strong>{t.customerPhone ? <><br /><span>{t.customerPhone}</span></> : null}</td>
+            <td>{t.code}</td><td>{formatRupiah(t.total || 0)}</td><td>{formatRupiah(t.paidAmount || 0)}</td>
+            <td><strong>{formatRupiah(t.debtAmount || 0)}</strong></td><td>{t.debtNote || "-"}</td>
+            <td><button type="button" className="secondary-button" disabled={savingCode === t.code} onClick={() => payDebt(t, false)}>Bayar Sebagian</button>{" "}
+            <button type="button" className="secondary-button" disabled={savingCode === t.code} onClick={() => payDebt(t, true)}>Lunasi</button></td>
+          </tr>))}</tbody></table>
+        {debts.length === 0 ? <div className="empty-state">Tidak ada hutang belum lunas.</div> : null}
+      </div></div>
+    </div>
+  );
+}
+
 function ReportsPage({ transactions, cashierClosings }) {
   const [reportPeriod, setReportPeriod] = useState("all")
+  const todayInputValue = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  const [reportStartDate, setReportStartDate] = useState(todayInputValue);
+  const [reportEndDate, setReportEndDate] = useState(todayInputValue);
+  const [reportProductSearch, setReportProductSearch] = useState("");
+  const [cashFlows, setCashFlows] = useState([]);
+  const [cashFlowsError, setCashFlowsError] = useState("");
+  useEffect(() => {
+    fetchCashFlowsFromSupabase()
+      .then((rows) => setCashFlows(rows.map((row) => ({ id: row.id, type: row.type, note: row.note || "", amount: Number(row.amount || 0), createdAt: row.created_at }))))
+      .catch((error) => setCashFlowsError(error?.message || String(error)));
+  }, []);
   function isTransactionInPeriod(transactionDate, period) {
   const date = new Date(transactionDate);
   const now = new Date();
@@ -7222,6 +7320,14 @@ function ReportsPage({ transactions, cashierClosings }) {
     return date >= startOfMonth && date < startOfNextMonth;
   }
 
+  if (period === "custom") {
+    if (!reportStartDate || !reportEndDate) return false;
+    const start = new Date(reportStartDate + "T00:00:00+07:00");
+    const end = new Date(reportEndDate + "T00:00:00+07:00");
+    end.setDate(end.getDate() + 1);
+    return date >= start && date < end;
+  }
+
   if (period === "year") {
     const startOfYear = new Date(now.getFullYear(), 0, 1);
     const startOfNextYear = new Date(now.getFullYear() + 1, 0, 1);
@@ -7242,6 +7348,10 @@ const filteredTransactions = transactions.filter((transaction) => {
 const filteredCashierClosings = (cashierClosings || []).filter((closing) =>
   isTransactionInPeriod(closing.closedAt, reportPeriod)
 );
+
+const filteredCashFlows = cashFlows.filter((flow) => isTransactionInPeriod(flow.createdAt, reportPeriod));
+const totalCashInDetail = filteredCashFlows.filter((f) => f.type === "in").reduce((sum, f) => sum + f.amount, 0);
+const totalCashOutDetail = filteredCashFlows.filter((f) => f.type === "out").reduce((sum, f) => sum + f.amount, 0);
 
 const totalClosingCashIn = filteredCashierClosings.reduce(
   (total, closing) => total + Number(closing.cashInTotal || 0),
@@ -7327,9 +7437,10 @@ const totalClosingDifference = filteredCashierClosings.reduce(
     });
   });
 
-  const topProducts = Object.values(productSalesMap)
-    .sort((a, b) => b.qty - a.qty)
-    .slice(0, 10);
+  const allSoldProducts = Object.values(productSalesMap).sort((a, b) => b.qty - a.qty);
+  const topProducts = reportProductSearch.trim()
+    ? allSoldProducts.filter((product) => product.name.toLowerCase().includes(reportProductSearch.trim().toLowerCase()))
+    : allSoldProducts;
 
   const averageTransactionValue =
     filteredTransactions.length > 0 ? totalRevenue / filteredTransactions.length : 0;
@@ -7384,7 +7495,17 @@ const totalClosingDifference = filteredCashierClosings.reduce(
     >
       Semua
     </button>
+    <button type="button" className={reportPeriod === "custom" ? "active" : ""} onClick={() => setReportPeriod("custom")}>
+      Pilihan Tanggal
+    </button>
   </div>
+  {reportPeriod === "custom" ? (
+    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end", marginTop: 12 }}>
+      <label>Dari tanggal<input type="date" value={reportStartDate} max={reportEndDate || undefined} onChange={(event) => setReportStartDate(event.target.value)} style={{ display: "block", padding: "9px 11px", borderRadius: 10, marginTop: 4 }} /></label>
+      <label>Sampai tanggal<input type="date" value={reportEndDate} min={reportStartDate || undefined} onChange={(event) => setReportEndDate(event.target.value)} style={{ display: "block", padding: "9px 11px", borderRadius: 10, marginTop: 4 }} /></label>
+      <span className="muted">Laporan di bawah mengikuti tanggal ini.</span>
+    </div>
+  ) : null}
 </div>
 
       <div className="reports-summary">
@@ -7447,6 +7568,30 @@ const totalClosingDifference = filteredCashierClosings.reduce(
   <strong>{formatRupiah(Math.abs(totalClosingDifference))}</strong>
 </div>
       </div>
+
+      <div className="reports-section">
+  <div className="section-title">
+    <h4>Pemasukan & Pengeluaran Uang Kas</h4>
+    <p>Semua uang masuk/keluar yang diinput lewat tombol Pemasukan dan Pengeluaran, mengikuti periode laporan di atas. Masuk {formatRupiah(totalCashInDetail)} • Keluar {formatRupiah(totalCashOutDetail)}.</p>
+  </div>
+  {cashFlowsError ? <div className="empty-state">Gagal memuat data uang kas: {cashFlowsError}</div> : null}
+  <div className="reports-table-wrap">
+    <table className="reports-table">
+      <thead><tr><th>Tanggal & Jam</th><th>Jenis</th><th>Keterangan</th><th>Nominal</th></tr></thead>
+      <tbody>
+        {filteredCashFlows.map((flow) => (
+          <tr key={flow.id}>
+            <td>{new Date(flow.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })}</td>
+            <td><strong>{flow.type === "in" ? "Pemasukan" : "Pengeluaran"}</strong></td>
+            <td>{flow.note || "-"}</td>
+            <td>{flow.type === "in" ? "+" : "-"}{formatRupiah(flow.amount)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {filteredCashFlows.length === 0 && !cashFlowsError ? <div className="empty-state">Belum ada pemasukan/pengeluaran pada periode ini.</div> : null}
+  </div>
+</div>
 
       <div className="reports-section">
   <div className="section-title">
@@ -7525,9 +7670,10 @@ const totalClosingDifference = filteredCashierClosings.reduce(
 
 <div className="reports-section">
   <div className="section-title">
-    <h4>Produk / Varian Terlaris</h4>
-    <p>Diurutkan berdasarkan qty jual. Qty FIFO menunjukkan stok asli yang keluar.</p>
+    <h4>Penjualan per Produk / Varian</h4>
+    <p>Semua produk yang laku pada periode ini ({allSoldProducts.length} produk), diurutkan berdasarkan qty jual. Cari nama barang untuk lihat laku berapa.</p>
   </div>
+  <input type="search" value={reportProductSearch} onChange={(event) => setReportProductSearch(event.target.value)} placeholder="Cari produk, misalnya es kristal..." aria-label="Cari produk pada laporan" style={{ width: "100%", maxWidth: 420, padding: "10px 12px", marginBottom: 12, borderRadius: 10 }} />
 
   <div className="reports-table-wrap">
     <table className="reports-table">
@@ -7558,7 +7704,7 @@ const totalClosingDifference = filteredCashierClosings.reduce(
 
     {topProducts.length === 0 ? (
       <div className="empty-state">
-        Belum ada data transaksi.
+        {reportProductSearch.trim() ? "Produk itu tidak ada yang laku pada periode ini." : "Belum ada data transaksi pada periode ini."}
       </div>
     ) : null}
   </div>
