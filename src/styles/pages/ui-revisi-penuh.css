@@ -431,3 +431,18 @@ html[data-theme="dark"] .cart-summary-sticky,html[data-theme="dark"] .cart-summa
   .cashier-cart-panel .cart-items-scroll{flex:1 1 auto;min-height:0;overflow-y:auto}
   .cashier-cart-panel .cart-summary-sticky{flex:0 0 auto;margin-top:auto}
 }
+
+/* Keranjang ringkas satu baris (1 Jan 2027): foto kecil, nama+harga,
+   tombol qty dan subtotal sejajar, supaya muat lebih banyak barang. */
+.cashier-cart-panel .cart-items-scroll{gap:6px;padding:8px 10px}
+.cashier-cart-panel .cart-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px}
+.cashier-cart-panel .cart-item-main.has-thumb{flex:1 1 auto;min-width:0;align-items:center;gap:7px}
+.cashier-cart-panel .cart-item-main.has-thumb .product-photo-thumb,
+.cashier-cart-panel .cart-item-main.has-thumb img{width:34px;height:34px;flex:0 0 34px;border-radius:8px;object-fit:cover}
+.cashier-cart-panel .cart-item h4{font-size:12.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cashier-cart-panel .cart-item p{margin:1px 0 0;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cashier-cart-panel .cart-short-label{display:none}
+.cashier-cart-panel .cart-item-main>strong{font-size:12px}
+.cashier-cart-panel .cart-qty-row{flex:0 0 auto;gap:4px;padding:2px}
+.cashier-cart-panel .cart-qty-row button{width:26px;height:26px;font-size:13px}
+.cashier-cart-panel .cart-qty-row span{min-width:20px;font-size:12.5px}
