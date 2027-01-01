@@ -5873,6 +5873,9 @@ const INVENTORY_INPUT_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
 function InventoryPage({ products, stockBatches, onAddStockBatch, onUpdateStockBatches }) {
 
   const [isBatchFormOpen, setIsBatchFormOpen] = useState(false);
+  const [adjustProduct, setAdjustProduct] = useState(null);
+  const [adjustPhysicalQty, setAdjustPhysicalQty] = useState("");
+  const [isAdjustSaving, setIsAdjustSaving] = useState(false);
   const [batchProductId, setBatchProductId] = useState("");
   const [batchPurchaseDate, setBatchPurchaseDate] = useState(() => {
     return new Date().toISOString().slice(0, 10);
@@ -6007,21 +6010,23 @@ function InventoryPage({ products, stockBatches, onAddStockBatch, onUpdateStockB
     [stockBatches, products]
   );
 
-async function adjustStockToPhysical(product) {
+function openAdjustStock(product) {
+  setAdjustProduct(product);
+  setAdjustPhysicalQty(String(Number(product.totalStock || 0)));
+}
+
+async function submitAdjustStock(event) {
+  event.preventDefault();
+  const product = adjustProduct;
+  if (!product) return;
   const current = Number(product.totalStock || 0);
-  const input = window.prompt(
-    "Stok " + product.name + " di sistem: " + current + ". Stok fisik sebenarnya berapa? Isi 0 kalau habis.",
-    String(current)
-  );
-  if (input === null) return;
-  const physical = Number(String(input).replace(/[^0-9]/g, ""));
-  if (Number.isNaN(physical) || physical < 0) { alert("Jumlah stok fisik tidak valid."); return; }
+  const physical = Number(String(adjustPhysicalQty).replace(/[^0-9]/g, ""));
+  if (adjustPhysicalQty === "" || Number.isNaN(physical) || physical < 0) { alert("Isi jumlah stok fisik dulu."); return; }
   if (physical === current) { alert("Stok sudah sama dengan fisik."); return; }
   if (physical > current) {
     alert("Stok fisik lebih banyak dari sistem. Tambahkan lewat tombol Tambah Batch supaya harga modalnya tercatat.");
     return;
   }
-  if (!window.confirm("Kurangi stok " + product.name + " dari " + current + " menjadi " + physical + "? Selisih " + (current - physical) + " dianggap keluar/hilang dan batch FIFO tertua dikurangi lebih dulu.")) return;
   let toRemove = current - physical;
   const changed = [];
   const nextBatches = stockBatches.map((batch) => ({ ...batch }));
@@ -6035,12 +6040,16 @@ async function adjustStockToPhysical(product) {
       toRemove -= take;
       changed.push(batch);
     });
+  setIsAdjustSaving(true);
   try {
     await updateStockBatchesInSupabase(changed);
     onUpdateStockBatches(nextBatches);
+    setAdjustProduct(null);
     showTtmToast("Stok " + product.name + " disesuaikan menjadi " + physical + ".");
   } catch (error) {
     alert("Gagal menyimpan penyesuaian stok: " + (error?.message || error));
+  } finally {
+    setIsAdjustSaving(false);
   }
 }
 
@@ -6320,7 +6329,7 @@ function exportStockBatchesCsv() {
                     <strong>{product.totalStock}</strong>
                   </td>
                   <td>{formatRupiah(product.totalStockValue)}</td>
-                  <td><button type="button" className="secondary-button" onClick={() => adjustStockToPhysical(product)}>Sesuaikan Stok Fisik</button></td>
+                  <td><button type="button" className="secondary-button" onClick={() => openAdjustStock(product)}>Sesuaikan Stok Fisik</button></td>
                 </tr>
               ))}
             </tbody>
@@ -6405,6 +6414,28 @@ function exportStockBatchesCsv() {
           </button>
         ) : null}
       </div>
+
+      {adjustProduct ? (
+        <div className="modal-backdrop">
+          <form className="stock-batch-modal" onSubmit={submitAdjustStock}>
+            <div className="modal-header">
+              <div>
+                <h3>Sesuaikan Stok Fisik</h3>
+                <p>{adjustProduct.name} — stok di sistem {adjustProduct.totalStock}. Isi stok fisik sebenarnya, 0 kalau habis. Selisihnya mengurangi batch FIFO tertua lebih dulu.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setAdjustProduct(null)}>×</button>
+            </div>
+            <label>
+              Stok fisik sebenarnya
+              <input type="text" inputMode="numeric" pattern="[0-9]*" value={adjustPhysicalQty} onChange={(event) => setAdjustPhysicalQty(event.target.value.replace(/\D/g, ""))} autoFocus />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="secondary-button" onClick={() => setAdjustProduct(null)}>Batal</button>
+              <button type="submit" className="primary-action-button" disabled={isAdjustSaving}>{isAdjustSaving ? "Menyimpan..." : "Simpan Penyesuaian"}</button>
+            </div>
+          </form>
+        </div>
+      ) : null}
 
       {isBatchFormOpen ? (
         <div className="modal-backdrop">
