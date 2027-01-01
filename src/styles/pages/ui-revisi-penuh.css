@@ -446,3 +446,6 @@ html[data-theme="dark"] .cart-summary-sticky,html[data-theme="dark"] .cart-summa
 .cashier-cart-panel .cart-qty-row{flex:0 0 auto;gap:4px;padding:2px}
 .cashier-cart-panel .cart-qty-row button{width:26px;height:26px;font-size:13px}
 .cashier-cart-panel .cart-qty-row span{min-width:20px;font-size:12.5px}
+
+.brand-logo-img{width:190px;max-width:80%;height:auto;display:block;margin:0 auto}
+.sidebar-rail .brand-logo-icon{width:46px;height:46px;object-fit:cover;border-radius:14px;background:#fff}

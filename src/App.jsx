@@ -3,6 +3,8 @@ import { flushSync } from "react-dom";
 import "./App.css";
 import "./styles/index.css";
 import { formatRupiah } from "./lib/format";
+import { logoTelonMindi } from "./assets/logoTelonMindi";
+import { logoTelonMindiIcon } from "./assets/logoTelonMindiIcon";
 import {
   fetchProductsFromSupabase,
   fetchProductVariantsFromSupabase,
@@ -2475,7 +2477,7 @@ if (isUnlocked === false) {
   return (
     <div className="lock-screen">
       <form className="lock-card" onSubmit={submitLogin}>
-        <div className="brand-logo">TTM</div>
+        <img className="brand-logo-img" src={logoTelonMindi} alt="Toko Telon Mindi" />
 
         <div>
           <h1>{settings.storeName}</h1>
@@ -2562,7 +2564,7 @@ async function handleUpdateSettings(nextSettings) {
 
       <aside className="sidebar sidebar-rail">
         <div className="brand" role="img" aria-label={settings.storeName} data-tooltip={settings.storeName}>
-          <div className="brand-logo" aria-hidden="true">TTM</div>
+          <img className="brand-logo-icon" src={logoTelonMindiIcon} alt="" aria-hidden="true" />
         </div>
 
         <nav className="menu-list" aria-label="Menu utama">
