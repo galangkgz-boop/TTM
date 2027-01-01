@@ -45,3 +45,6 @@
 @import "./pages/ui-revisi-penuh.css";
 /* --- Sentuhan pola gerak UI 21 Des 2026 (umpan balik cepat kasir) --- */
 @import "./components/motion-feedback.css";
+
+/* --- Sistem desain 6 prinsip (paling akhir) --- */
+@import "./design-system.css";

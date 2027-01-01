@@ -1,0 +1,197 @@
+/* =========================================================
+   Toko Telon Mindi POS — Sistem Desain (1 Jan 2027)
+   Enam prinsip Galang, sebagai lapisan CSS paling akhir:
+   1 Visual Hierarchy · 2 Spacing System · 3 Type Scale
+   4 Semantic Color · 5 Thumb Zone · 6 Micro Interaction
+   Hanya tampilan. Logika, data, Supabase, PIN tidak disentuh.
+   ========================================================= */
+
+/* ---------- 2+3+4: token dasar ---------- */
+:root{
+  /* Spacing System: skala 4pt */
+  --ds-space-1:4px; --ds-space-2:8px; --ds-space-3:12px;
+  --ds-space-4:16px; --ds-space-5:24px; --ds-space-6:32px; --ds-space-7:48px;
+
+  /* Type Scale */
+  --ds-text-xs:12px;   /* keterangan, label kecil */
+  --ds-text-sm:14px;   /* isi sekunder */
+  --ds-text-md:16px;   /* isi utama */
+  --ds-text-lg:20px;   /* subjudul */
+  --ds-text-xl:24px;   /* judul halaman */
+  --ds-text-2xl:32px;  /* angka utama */
+  --ds-leading-tight:1.15;
+  --ds-leading-normal:1.45;
+
+  /* Semantic Color: warna = makna */
+  --ds-primary:#0277bd;        /* aksi utama: Masuk, simpan, lanjut */
+  --ds-primary-strong:#015f96;
+  --ds-primary-soft:#e1f2fb;
+  --ds-success:#047857;        /* uang masuk, bayar, kasir dibuka */
+  --ds-success-strong:#065f46;
+  --ds-success-soft:#d1fae5;
+  --ds-warning:#b45309;        /* stok menipis, belum sinkron */
+  --ds-warning-soft:#fef3c7;
+  --ds-danger:#b91c1c;         /* tutup kasir, hapus, stok habis */
+  --ds-danger-soft:#fee2e2;
+  --ds-info:#0369a1;
+  --ds-info-soft:#e0f2fe;
+  --ds-surface:#ffffff;
+  --ds-surface-soft:#eef5f9;
+  --ds-text:#0a1e30;
+  --ds-text-soft:#33536b;
+  --ds-muted:#5d7689;
+  --ds-border:#c3d6e2;
+  --ds-on-primary:#ffffff;
+
+  --ds-radius:14px;
+  --ds-touch:48px;             /* target sentuh minimum (Thumb Zone) */
+  --ds-ease:cubic-bezier(.2,.8,.25,1);
+  --ds-dur-fast:120ms;
+  --ds-dur:200ms;
+}
+html[data-theme="dark"]{
+  --ds-primary:#38bdf8; --ds-primary-strong:#7dd3fc; --ds-primary-soft:#0c2f47;
+  --ds-success:#34d399; --ds-success-strong:#6ee7b7; --ds-success-soft:#0b2e24;
+  --ds-warning:#fbbf24; --ds-warning-soft:#33250a;
+  --ds-danger:#f87171; --ds-danger-soft:#3a1414;
+  --ds-info:#38bdf8; --ds-info-soft:#0c2f47;
+  --ds-surface:#122635; --ds-surface-soft:#1a3245;
+  --ds-text:#e8f1f7; --ds-text-soft:#c3d5e2; --ds-muted:#93aabd;
+  --ds-border:#2b4356; --ds-on-primary:#06283d;
+}
+
+/* ---------- 1+3: Visual Hierarchy + Type Scale ---------- */
+body{font-size:var(--ds-text-md);line-height:var(--ds-leading-normal);color:var(--ds-text)}
+.topbar h2{font-size:var(--ds-text-xl);line-height:var(--ds-leading-tight);font-weight:900;letter-spacing:-.01em}
+.eyebrow{font-size:var(--ds-text-xs);color:var(--ds-primary)}
+.page-card h3{font-size:var(--ds-text-lg);line-height:var(--ds-leading-tight);font-weight:850;color:var(--ds-text)}
+.page-card p,.dashboard-list-item p{color:var(--ds-muted);font-size:var(--ds-text-sm)}
+small,.form-hint,.field-hint{font-size:var(--ds-text-xs);color:var(--ds-muted)}
+
+/* Angka utama paling menonjol, labelnya redup */
+.cashier-today-panel-header strong,
+.cashier-command-panel strong{font-size:var(--ds-text-2xl);line-height:var(--ds-leading-tight);font-weight:900;letter-spacing:-.02em}
+.cashier-today-panel-header span,.cashier-command-panel span{font-size:var(--ds-text-xs)}
+.cashier-today-metrics strong{font-size:var(--ds-text-md);font-weight:850}
+.cashier-today-metrics span{font-size:var(--ds-text-xs);color:var(--ds-muted)}
+.dashboard-summary-primary strong{font-size:var(--ds-text-xl);font-weight:900}
+
+/* Layar login: logo > nama toko > petunjuk > tombol Masuk */
+.lock-card{gap:var(--ds-space-4);padding:var(--ds-space-5)}
+.lock-card h1{font-size:var(--ds-text-xl);line-height:var(--ds-leading-tight);font-weight:900;color:var(--ds-text)}
+.lock-card p{font-size:var(--ds-text-sm);color:var(--ds-muted)}
+.lock-card input{min-height:56px;font-size:var(--ds-text-lg);letter-spacing:.18em;text-align:center}
+.pin-role-tab{min-height:var(--ds-touch);font-size:var(--ds-text-md)}
+.pin-role-tab.active{border-color:var(--ds-success);background:var(--ds-success-soft);color:var(--ds-success-strong)}
+.lock-card .finish-button{min-height:56px;font-size:var(--ds-text-lg)}
+
+/* ---------- 4: Semantic Color pada aksi ---------- */
+/* Aksi utama / simpan / Masuk = primary; Bayar & uang masuk = success */
+.primary-action-button{background:linear-gradient(135deg,var(--ds-primary),var(--ds-info));color:var(--ds-on-primary)}
+.finish-button{background:linear-gradient(135deg,var(--ds-primary),var(--ds-info));color:var(--ds-on-primary)}
+.cart-pay-button,.mobile-cart-bar-pay,
+.cashier-command-actions .primary-action-button{
+  background:linear-gradient(135deg,var(--ds-success),#059669);color:#fff;
+  box-shadow:0 8px 20px rgba(4,120,87,.35)}
+html[data-theme="dark"] .cart-pay-button,
+html[data-theme="dark"] .mobile-cart-bar-pay{color:#04241a}
+/* Berbahaya = danger, tidak pernah menyamar sebagai primary */
+.danger-button{background:var(--ds-danger-soft);color:var(--ds-danger);border-color:var(--ds-danger)}
+/* Sekunder = netral, jelas di bawah primary */
+.secondary-button{background:var(--ds-surface);color:var(--ds-text);border-color:var(--ds-border)}
+/* Status: makna terbaca dari warna */
+.connection-pill.online,.auto-sync-pill.active,.cashier-today-status.open{
+  background:var(--ds-success-soft);color:var(--ds-success-strong);border-color:var(--ds-success)}
+.cashier-today-status.closed{background:var(--ds-danger-soft);color:var(--ds-danger)}
+.auto-sync-pill.waiting,.nav-badge{background:var(--ds-warning-soft);color:var(--ds-warning);border-color:var(--ds-warning)}
+.discount-error{background:var(--ds-danger-soft);color:var(--ds-danger);
+  padding:var(--ds-space-3);border-radius:var(--ds-radius);font-size:var(--ds-text-sm);font-weight:700}
+:focus-visible{outline:3px solid var(--ds-primary);outline-offset:2px}
+
+/* ---------- 2: Spacing System pada komponen utama ---------- */
+.main-content{padding:var(--ds-space-4) var(--ds-space-5) var(--ds-space-6)}
+.topbar{padding:var(--ds-space-3) var(--ds-space-4);gap:var(--ds-space-3)}
+.page-card{padding-top:var(--ds-space-4)}
+.dashboard-page{gap:var(--ds-space-4)}
+.dashboard-hero-grid{gap:var(--ds-space-4)}
+.cashier-command-panel,.cashier-today-panel{padding:var(--ds-space-5)}
+.menu-list{gap:var(--ds-space-2)}
+.cashier-product-grid{gap:var(--ds-space-3)}
+.cart-summary-sticky{display:flex;flex-direction:column;gap:var(--ds-space-3)}
+.modal-actions{gap:var(--ds-space-3)}
+@media (max-width:900px){
+  .main-content{padding:var(--ds-space-3) var(--ds-space-3) var(--ds-space-6)}
+  .cashier-command-panel,.cashier-today-panel{padding:var(--ds-space-4)}
+}
+
+/* ---------- 5: Thumb Zone (HP) ---------- */
+@media (max-width:900px){
+  /* Semua tombol yang sering ditekan: minimal 48px */
+  .primary-action-button,.finish-button,.secondary-button,.danger-button,
+  .menu-item,.theme-toggle,.lock-button,.mobile-menu-button{
+    min-height:var(--ds-touch)}
+  .mobile-menu-button{min-width:var(--ds-touch)}
+  /* Tombol qty keranjang: dari 26px jadi 44px, mudah ditekan ibu jari */
+  .cashier-cart-panel .cart-qty-row{gap:var(--ds-space-2)}
+  .cashier-cart-panel .cart-qty-row button{width:44px;height:44px;font-size:var(--ds-text-lg)}
+  .cashier-cart-panel .cart-qty-row span{min-width:28px;font-size:var(--ds-text-md);font-weight:850}
+  /* Bar Bayar menempel di bawah: zona ibu jari, aman dari home indicator */
+  .mobile-cart-bar{
+    padding:var(--ds-space-3) var(--ds-space-3)
+      calc(var(--ds-space-3) + env(safe-area-inset-bottom,0px));
+    gap:var(--ds-space-3)}
+  .mobile-cart-bar-info,.mobile-cart-bar-pay{min-height:56px}
+  .mobile-cart-bar-pay{font-size:var(--ds-text-lg);font-weight:900;padding:0 var(--ds-space-5)}
+  .cart-pay-button{min-height:56px;font-size:var(--ds-text-lg);width:100%}
+  /* Kartu produk: area tekan luas */
+  .cashier-product-grid .product-card{min-height:120px}
+  /* Input tidak memicu zoom iOS/Android */
+  input,select,textarea{font-size:var(--ds-text-md)}
+  .lock-card input{font-size:var(--ds-text-lg)}
+}
+
+/* ---------- 6: Micro Interaction ---------- */
+button:not(:disabled){
+  transition:transform var(--ds-dur-fast) var(--ds-ease),
+    filter var(--ds-dur-fast) var(--ds-ease),
+    background-color var(--ds-dur-fast) ease,
+    border-color var(--ds-dur-fast) ease,
+    box-shadow var(--ds-dur) ease}
+button:not(:disabled):not(.mobile-sidebar-backdrop):active{
+  transform:scale(.97);filter:brightness(.94)}
+.primary-action-button:not(:disabled):hover,
+.finish-button:not(:disabled):hover,
+.cart-pay-button:not(:disabled):hover{filter:brightness(1.06)}
+.product-card{transition:transform var(--ds-dur-fast) var(--ds-ease),
+  box-shadow var(--ds-dur) ease,border-color var(--ds-dur-fast) ease}
+.product-card:not(:disabled):active{transform:scale(.96)}
+@media (hover:hover){
+  .product-card:not(:disabled):hover{transform:translateY(-2px);
+    box-shadow:0 10px 24px rgba(8,47,73,.16)}
+}
+/* Sidebar buka-tutup halus (desktop) */
+@media (min-width:901px){
+  .app-shell{transition:grid-template-columns var(--ds-dur) var(--ds-ease)}
+  .sidebar.sidebar-rail{transition:width var(--ds-dur) var(--ds-ease),
+    flex-basis var(--ds-dur) var(--ds-ease),padding var(--ds-dur) var(--ds-ease)}
+}
+/* Toast & modal masuk halus */
+@keyframes ds-toast-in{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.ttm-toast{animation:ds-toast-in var(--ds-dur) var(--ds-ease)}
+@keyframes ds-modal-in{from{opacity:0;transform:translateY(12px) scale(.985)}}
+.modal-backdrop>form,.modal-backdrop>.stock-batch-modal,
+.modal-backdrop>[class$="-modal"]{animation:ds-modal-in var(--ds-dur) var(--ds-ease)}
+/* Halaman berganti: fade singkat, tidak menghalangi ketukan */
+@keyframes ds-page-in{from{opacity:0;transform:translateY(6px)}}
+.page-card{animation:ds-page-in 180ms var(--ds-ease)}
+
+/* Hormati pengguna yang mengurangi gerakan */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+  button:not(:disabled):active,.product-card:not(:disabled):active{transform:none}
+}
+.lock-card{text-align:center;justify-items:center}
+.lock-card h1,.lock-card p{text-align:center}
+.lock-card .pin-role-tabs,.lock-card input,.lock-card .finish-button{width:100%}
