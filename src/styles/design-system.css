@@ -284,3 +284,5 @@ html[data-theme="dark"] .lock-card input{background:#0a1e30;border-color:#2a4d69
   .app-shell.is-sidebar-expanded .sidebar-rail .brand{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px}
   .app-shell.is-sidebar-expanded .sidebar-rail .brand-logo-icon{width:42px;height:42px;flex:none}
 }
+.cart-header h3{color:#ffffff!important}
+.cart-header p{color:#bcd7ea!important}
