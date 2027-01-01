@@ -62,7 +62,7 @@ import {
 import { beep } from "./lib/scanModel";
 import { createFocusGuard, withFocusRestore } from "./lib/focusGuard";
 import { getRecentStockBatches } from "./lib/recentStockBatches";
-import { BarChart3, Boxes, History, LayoutDashboard, Lock, Moon, Package, Settings, ShoppingCart, Sun } from "lucide-react";
+import { BarChart3, Boxes, ChevronLeft, ChevronRight, History, LayoutDashboard, Lock, Moon, Package, Settings, ShoppingCart, Sun } from "lucide-react";
 
 const SCAN_USED_STORAGE_KEY = "ttm_scan_used";
 import {
@@ -814,6 +814,15 @@ try {
 }
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(
+    () => localStorage.getItem("ttm-sidebar-expanded") === "1"
+  );
+  const toggleSidebarExpanded = () => {
+    setIsSidebarExpanded((prev) => {
+      localStorage.setItem("ttm-sidebar-expanded", prev ? "0" : "1");
+      return !prev;
+    });
+  };
 
   const [productVariants, setProductVariants] = useState(() => {
   const savedVariants = localStorage.getItem(PRODUCT_VARIANTS_STORAGE_KEY);
@@ -2554,7 +2563,7 @@ async function handleUpdateSettings(nextSettings) {
 }
 
   return (
-    <div className={"app-shell " + (isMobileSidebarOpen ? "is-mobile-sidebar-open" : "")}>
+    <div className={"app-shell " + (isMobileSidebarOpen ? "is-mobile-sidebar-open " : "") + (isSidebarExpanded ? "is-sidebar-expanded" : "")}>
       <button
   type="button"
   className="mobile-sidebar-backdrop"
@@ -2565,7 +2574,15 @@ async function handleUpdateSettings(nextSettings) {
       <aside className="sidebar sidebar-rail">
         <div className="brand" role="img" aria-label={settings.storeName} data-tooltip={settings.storeName}>
           <img className="brand-logo-icon" src={logoTelonMindiIcon} alt="" aria-hidden="true" />
+          <span className="brand-name">Toko Telon Mindi</span>
         </div>
+        <button type="button" className="sidebar-toggle" onClick={toggleSidebarExpanded}
+          aria-label={isSidebarExpanded ? "Tutup sidebar" : "Buka sidebar"}
+          aria-expanded={isSidebarExpanded}
+          data-tooltip={isSidebarExpanded ? "Tutup sidebar" : "Buka sidebar"}>
+          {isSidebarExpanded ? <ChevronLeft size={18}/> : <ChevronRight size={18}/>}
+          <span className="menu-label">{isSidebarExpanded ? "Tutup" : "Buka"}</span>
+        </button>
 
         <nav className="menu-list" aria-label="Menu utama">
           {menuGroups.map((group) => (
@@ -2579,6 +2596,7 @@ async function handleUpdateSettings(nextSettings) {
                     data-tooltip={menu.label}
                     onClick={()=>{ navigateToPage(menu.id); setIsMobileSidebarOpen(false); }}>
                     <Icon size={21} strokeWidth={2.1} aria-hidden="true" />
+                    <span className="menu-label">{menu.label}</span>
                     {menu.badge>0 ? <strong className="nav-badge" aria-hidden="true">{menu.badge}</strong> : null}
                   </button>
                 );

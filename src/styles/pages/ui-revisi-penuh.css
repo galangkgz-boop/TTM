@@ -449,3 +449,24 @@ html[data-theme="dark"] .cart-summary-sticky,html[data-theme="dark"] .cart-summa
 
 .brand-logo-img{width:190px;max-width:80%;height:auto;display:block;margin:0 auto}
 .sidebar-rail .brand-logo-icon{width:46px;height:46px;object-fit:cover;border-radius:14px;background:#fff}
+
+/* Sidebar desktop fleksibel: rail ikon <-> panel berlabel */
+.sidebar-rail .menu-label,.sidebar-rail .brand-name{display:none}
+.sidebar-toggle{position:relative;width:48px;height:40px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--rv-line);border-radius:13px;background:transparent;color:var(--rv-ink2);cursor:pointer;font-weight:800}
+@media (min-width:901px){
+  .app-shell{transition:grid-template-columns .2s ease}
+  .app-shell.is-sidebar-expanded{grid-template-columns:228px minmax(0,1fr)!important}
+  .app-shell.is-sidebar-expanded .sidebar.sidebar-rail{width:228px;flex:0 0 228px;align-items:stretch;padding:14px 14px}
+  .app-shell.is-sidebar-expanded .sidebar-rail .brand{display:flex;align-items:center;gap:10px;justify-content:flex-start}
+  .app-shell.is-sidebar-expanded .sidebar-rail .brand-name{display:block;font-weight:900;font-size:15px;line-height:1.15;color:var(--rv-ink)}
+  .app-shell.is-sidebar-expanded .sidebar-toggle{width:100%;justify-content:flex-start;padding:0 14px}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-list{align-items:stretch}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-group{align-items:stretch}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-group + .menu-group::before{width:100%}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-item{width:100%;justify-content:flex-start!important;gap:12px;padding:0 14px!important}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-label{display:block;font-size:14px;font-weight:800;white-space:nowrap}
+  .app-shell.is-sidebar-expanded .sidebar-rail [data-tooltip]::after{display:none}
+  .app-shell.is-sidebar-expanded .sidebar-rail .sidebar-footer{align-items:stretch}
+  .app-shell.is-sidebar-expanded .sidebar-rail .theme-toggle{width:100%}
+}
+@media (max-width:900px){.sidebar-toggle{display:none}}
