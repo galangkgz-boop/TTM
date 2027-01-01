@@ -3137,6 +3137,11 @@ function showAlert(message) {
   const filteredProducts = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
+    // Produk stok 0 disembunyikan dari kasir; muncul lagi otomatis sesudah restock.
+    const inStockProducts = activeProducts.filter(
+      (product) => Number(product.stock || 0) > 0
+    );
+
     const matchSearch = (product) =>
       String(product.name || "").toLowerCase().includes(keyword) ||
       String(product.category || "").toLowerCase().includes(keyword) ||
@@ -3146,11 +3151,11 @@ function showAlert(message) {
     if (effectiveCategory === BEST_SELLER_CATEGORY) {
       // Saat mencari, cari di semua produk supaya tidak ada yang "hilang".
       if (keyword) {
-        return activeProducts.filter(matchSearch);
+        return inStockProducts.filter(matchSearch);
       }
 
       const activeById = new Map(
-        activeProducts.map((product) => [String(product.id), product])
+        inStockProducts.map((product) => [String(product.id), product])
       );
 
       return bestSellerIds
@@ -3158,7 +3163,7 @@ function showAlert(message) {
         .filter(Boolean);
     }
 
-    return activeProducts.filter((product) => {
+    return inStockProducts.filter((product) => {
       const matchCategory =
         effectiveCategory === "Semua" || product.category === effectiveCategory;
 
