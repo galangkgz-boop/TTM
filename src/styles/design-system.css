@@ -276,3 +276,11 @@ html[data-theme="dark"] .lock-card input{background:#0a1e30;border-color:#2a4d69
   .lock-card .brand-logo-img{width:222px}
 }
 .lock-screen{height:100dvh;box-sizing:border-box}
+@media (min-width:901px){
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-item{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;height:48px!important}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-item svg{flex:none}
+  .app-shell.is-sidebar-expanded .sidebar-rail .menu-label{display:block!important;line-height:1}
+  .app-shell.is-sidebar-expanded .sidebar-toggle{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important}
+  .app-shell.is-sidebar-expanded .sidebar-rail .brand{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px}
+  .app-shell.is-sidebar-expanded .sidebar-rail .brand-logo-icon{width:42px;height:42px;flex:none}
+}
