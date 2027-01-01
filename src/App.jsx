@@ -2697,6 +2697,7 @@ async function handleUpdateSettings(nextSettings) {
               products={products}
               stockBatches={stockBatches}
               onAddStockBatch={addStockBatch}
+              onUpdateStockBatches={setStockBatches}
             /> 
           ) : null}
 
@@ -5869,7 +5870,7 @@ const INVENTORY_INPUT_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-function InventoryPage({ products, stockBatches, onAddStockBatch }) {
+function InventoryPage({ products, stockBatches, onAddStockBatch, onUpdateStockBatches }) {
 
   const [isBatchFormOpen, setIsBatchFormOpen] = useState(false);
   const [batchProductId, setBatchProductId] = useState("");
@@ -6005,6 +6006,43 @@ function InventoryPage({ products, stockBatches, onAddStockBatch }) {
     () => getRecentStockBatches(stockBatches, products, INVENTORY_RECENT_LIMIT),
     [stockBatches, products]
   );
+
+async function adjustStockToPhysical(product) {
+  const current = Number(product.totalStock || 0);
+  const input = window.prompt(
+    "Stok " + product.name + " di sistem: " + current + ". Stok fisik sebenarnya berapa? Isi 0 kalau habis.",
+    String(current)
+  );
+  if (input === null) return;
+  const physical = Number(String(input).replace(/[^0-9]/g, ""));
+  if (Number.isNaN(physical) || physical < 0) { alert("Jumlah stok fisik tidak valid."); return; }
+  if (physical === current) { alert("Stok sudah sama dengan fisik."); return; }
+  if (physical > current) {
+    alert("Stok fisik lebih banyak dari sistem. Tambahkan lewat tombol Tambah Batch supaya harga modalnya tercatat.");
+    return;
+  }
+  if (!window.confirm("Kurangi stok " + product.name + " dari " + current + " menjadi " + physical + "? Selisih " + (current - physical) + " dianggap keluar/hilang dan batch FIFO tertua dikurangi lebih dulu.")) return;
+  let toRemove = current - physical;
+  const changed = [];
+  const nextBatches = stockBatches.map((batch) => ({ ...batch }));
+  nextBatches
+    .filter((batch) => String(batch.productId) === String(product.id) && Number(batch.qtyRemaining || 0) > 0)
+    .sort((a, b) => new Date(a.purchaseDate) - new Date(b.purchaseDate) || Number(a.id) - Number(b.id))
+    .forEach((batch) => {
+      if (toRemove <= 0) return;
+      const take = Math.min(Number(batch.qtyRemaining || 0), toRemove);
+      batch.qtyRemaining = Number(batch.qtyRemaining || 0) - take;
+      toRemove -= take;
+      changed.push(batch);
+    });
+  try {
+    await updateStockBatchesInSupabase(changed);
+    onUpdateStockBatches(nextBatches);
+    showTtmToast("Stok " + product.name + " disesuaikan menjadi " + physical + ".");
+  } catch (error) {
+    alert("Gagal menyimpan penyesuaian stok: " + (error?.message || error));
+  }
+}
 
 function resetBatchForm() {
   setBatchProductId("");
@@ -6268,6 +6306,7 @@ function exportStockBatchesCsv() {
                 <th>Jumlah Batch</th>
                 <th>Total Stok</th>
                 <th>Nilai Stok</th>
+                <th>Aksi</th>
               </tr>
             </thead>
 
@@ -6281,6 +6320,7 @@ function exportStockBatchesCsv() {
                     <strong>{product.totalStock}</strong>
                   </td>
                   <td>{formatRupiah(product.totalStockValue)}</td>
+                  <td><button type="button" className="secondary-button" onClick={() => adjustStockToPhysical(product)}>Sesuaikan Stok Fisik</button></td>
                 </tr>
               ))}
             </tbody>
