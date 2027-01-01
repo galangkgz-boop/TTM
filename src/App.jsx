@@ -2489,7 +2489,7 @@ if (isUnlocked === false) {
         <img className="brand-logo-img" src={logoTelonMindi} alt="Toko Telon Mindi" />
 
         <div>
-          <h1>{settings.storeName}</h1>
+          <h1>Selamat datang</h1>
           <p>Pilih user, lalu masukkan PIN.</p>
         </div>
 
@@ -2530,6 +2530,8 @@ if (isUnlocked === false) {
         <button type="submit" className="finish-button" disabled={isAuthLoading}>
           {isAuthLoading ? "Masuk..." : "Masuk"}
         </button>
+
+        <p className="lock-card-footnote">Buka setiap hari 07.00–21.00<br />Jalan Raya Sugihwaras No. 742</p>
       </form>
     </div>
   );

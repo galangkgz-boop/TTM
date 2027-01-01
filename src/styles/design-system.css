@@ -204,3 +204,75 @@ button:not(:disabled):not(.mobile-sidebar-backdrop):active{
 .dashboard-list-item>span{align-self:center}
 .mobile-cart-bar{touch-action:pan-x}
 .cashier-cart-panel{transition:transform .32s cubic-bezier(.2,.8,.25,1)}
+
+/* ---------- Login premium Toko Telon Mindi ---------- */
+.lock-screen{
+  position:relative;overflow:hidden;min-height:100dvh;
+  background:
+    radial-gradient(560px 380px at 88% -6%,rgba(249,115,22,.38),transparent 62%),
+    radial-gradient(720px 520px at -12% 108%,rgba(56,189,248,.42),transparent 60%),
+    radial-gradient(420px 300px at 12% 8%,rgba(125,211,252,.28),transparent 60%),
+    linear-gradient(155deg,#06283d 0%,#0b3d63 42%,#0369a1 78%,#0284c7 100%);
+}
+.lock-screen::before,.lock-screen::after{
+  content:"";position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.5) 0 1.5px,transparent 2.5px);
+  background-size:64px 64px;opacity:.35;
+}
+.lock-screen::before{inset:0 55% 55% 0}
+.lock-screen::after{inset:58% 0 0 52%;background-size:84px 84px;opacity:.22}
+.lock-card{
+  position:relative;z-index:1;width:min(430px,100%);
+  background:linear-gradient(180deg,#ffffff 0%,#f4fafe 100%);
+  border:1px solid rgba(255,255,255,.75);border-radius:32px;
+  padding:30px 30px 24px;gap:16px;
+  box-shadow:0 32px 80px rgba(2,24,43,.45),0 8px 24px rgba(2,24,43,.28),inset 0 1px 0 #fff;
+  animation:ds-modal-in .32s var(--ds-ease);
+}
+.lock-card .brand-logo-img{width:248px;max-width:88%;border-radius:0;mix-blend-mode:multiply}
+.lock-card h1{font-size:24px;font-weight:900;letter-spacing:-.01em;color:#0a2e4a;margin:0}
+.lock-card>div p{margin:5px 0 0;color:#5d7d95;font-size:14px}
+.lock-card .pin-role-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;
+  background:#e8f2f8;border:1px solid #d3e5f0;border-radius:17px;
+}
+.lock-card .pin-role-tab{
+  min-height:48px;border:0;border-radius:13px;background:transparent;
+  color:#4d6b82;font-size:15px;font-weight:850;cursor:pointer;
+}
+.lock-card .pin-role-tab.active{
+  background:linear-gradient(120deg,#0284c7,#0369a1 55%,#f97316 135%);
+  color:#fff;box-shadow:0 8px 18px rgba(3,105,161,.35);
+}
+.lock-card input{
+  min-height:58px;background:#fff;border:1.5px solid #c9deeb;border-radius:17px;
+  color:#0a2e4a;font-size:18px;font-weight:750;letter-spacing:.28em;text-align:center;
+  outline:none;transition:border-color .18s ease,box-shadow .18s ease;
+}
+.lock-card input::placeholder{color:#93aec2;letter-spacing:.14em;font-weight:650}
+.lock-card input:focus{border-color:#0284c7;box-shadow:0 0 0 4px rgba(2,132,199,.16)}
+.lock-card .finish-button{
+  min-height:58px;border:0;border-radius:17px;color:#fff;
+  background:linear-gradient(105deg,#0369a1 0%,#0284c7 48%,#f97316 125%);
+  font-size:17px;font-weight:900;letter-spacing:.01em;cursor:pointer;
+  box-shadow:0 14px 28px rgba(3,105,161,.38),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.lock-card .finish-button:disabled{opacity:.65;box-shadow:none}
+.lock-card .lock-card-footnote{
+  margin:2px 0 0;color:#84a3ba;font-size:12px;font-weight:650;line-height:1.5;text-align:center;
+}
+html[data-theme="dark"] .lock-card{
+  background:linear-gradient(180deg,#102b40,#0c2234);border-color:rgba(125,211,252,.28);
+}
+html[data-theme="dark"] .lock-card .brand-logo-img{border-radius:20px;mix-blend-mode:normal}
+html[data-theme="dark"] .lock-card h1{color:#e8f4fc}
+html[data-theme="dark"] .lock-card>div p{color:#a8c2d6}
+html[data-theme="dark"] .lock-card .pin-role-tabs{background:#0a1e30;border-color:#1e3d55}
+html[data-theme="dark"] .lock-card .pin-role-tab{color:#a8c2d6}
+html[data-theme="dark"] .lock-card input{background:#0a1e30;border-color:#2a4d69;color:#e8f4fc}
+@media (max-width:480px){
+  .lock-screen{padding:18px 14px}
+  .lock-card{padding:24px 20px 20px;border-radius:28px}
+  .lock-card .brand-logo-img{width:222px}
+}
+.lock-screen{height:100dvh;box-sizing:border-box}
