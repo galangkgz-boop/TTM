@@ -195,3 +195,7 @@ button:not(:disabled):not(.mobile-sidebar-backdrop):active{
 .lock-card{text-align:center;justify-items:center}
 .lock-card h1,.lock-card p{text-align:center}
 .lock-card .pin-role-tabs,.lock-card input,.lock-card .finish-button{width:100%}
+.dashboard-list-item{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.dashboard-list-item>div{text-align:left;min-width:0}
+.dashboard-list-item strong,.dashboard-list-item p{text-align:left}
+.dashboard-list-item>span{flex:none}
