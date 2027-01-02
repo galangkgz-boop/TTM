@@ -718,6 +718,31 @@ function markSavedRow(savedKey) {
 
 function App() {
   const [activePage, setActivePage] = useState("cashier");
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    async function checkVersion() {
+      try {
+        const response = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled && data.version && String(data.version) !== String(__APP_VERSION__)) {
+          setUpdateAvailable(true);
+        }
+      } catch {}
+    }
+    checkVersion();
+    const timer = setInterval(checkVersion, 60000);
+    const onVisible = () => { if (document.visibilityState === "visible") checkVersion(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", checkVersion);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", checkVersion);
+    };
+  }, []);
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem("ttm_theme") === "dark" ? "dark" : "light"; } catch { return "light"; }
   });
@@ -2567,6 +2592,14 @@ async function handleUpdateSettings(nextSettings) {
 
   return (
     <div className={"app-shell " + (isMobileSidebarOpen ? "is-mobile-sidebar-open " : "") + (isSidebarExpanded ? "is-sidebar-expanded" : "")}>
+      {updateAvailable && (
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 9999, background: "#b45309", color: "#fff", padding: "10px 16px", display: "flex", gap: 12, alignItems: "center", justifyContent: "center", fontWeight: 600 }}>
+          <span>Versi baru aplikasi tersedia. Muat ulang supaya fitur terbaru dipakai.</span>
+          <button type="button" onClick={() => window.location.reload()} style={{ background: "#fff", color: "#92400e", border: 0, borderRadius: 8, padding: "6px 14px", fontWeight: 700, cursor: "pointer" }}>
+            Muat Ulang
+          </button>
+        </div>
+      )}
       <button
   type="button"
   className="mobile-sidebar-backdrop"

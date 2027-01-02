@@ -1,4 +1,5 @@
 import * as qz from "qz-tray";
+import { buildWebsiteQrBitmapBytes } from "./qrBitmap";
 
 let qzSecurityConfigured = false;
 
@@ -58,31 +59,8 @@ function configureQzSecurity() {
 
 const DEFAULT_PRINTER_NAME = "EPPOS";
 const RECEIPT_WIDTH = 32;
-const WEBSITE_URL = "https://toko-telon-mindi.vercel.app";
 const WEBSITE_LABEL = "toko-telon-mindi.vercel.app";
 
-// QR dicetak dengan perintah ESC/POS bawaan printer (GS ( k), jadi tidak
-// perlu layanan QR eksternal dan tidak bergantung pada koneksi internet.
-// Modul ukuran 7 pada printer 203 dpi menghasilkan QR sekitar 25 mm,
-// cukup besar untuk discan dari kertas thermal 58 mm.
-function buildWebsiteQrCommand() {
-  const ESC = "\x1B";
-  const GS = "\x1D";
-  const storeLength = WEBSITE_URL.length + 3;
-  const pL = String.fromCharCode(storeLength % 256);
-  const pH = String.fromCharCode(Math.floor(storeLength / 256));
-
-  return (
-    ESC + "a" + "\x01" + // rata tengah
-    GS + "(k" + "\x04\x00" + "1A" + "\x32\x00" + // model QR 2
-    GS + "(k" + "\x03\x00" + "1C" + "\x07" + // ukuran modul 7
-    GS + "(k" + "\x03\x00" + "1E" + "\x31" + // koreksi error M
-    GS + "(k" + pL + pH + "1P0" + WEBSITE_URL + // simpan data QR
-    GS + "(k" + "\x03\x00" + "1Q0" + // cetak QR
-    "\n" +
-    ESC + "a" + "\x00" // kembali rata kiri
-  );
-}
 
 let printQueue = Promise.resolve();
 
@@ -242,21 +220,28 @@ if (Number(transaction.debtAmount || 0) > 0) {
   const ESC = "\x1B";
 const GS = "\x1D";
 
-const receiptText =
-  ESC + "@" + // initialize printer
-  receiptLines.join("\n") +
-  "\n" +
-  buildWebsiteQrCommand() +
-  centerText(WEBSITE_LABEL) +
-  "\n\n\n\n" +
-  GS + "V" + "\x42" + "\x00"; // partial cut, kalau printer support cutter
+// Struk dikirim sebagai hex supaya byte bitmap QR (di atas 127)
+// tidak rusak oleh encoding teks QZ Tray.
+const encoder = new TextEncoder();
+const receiptBytes = [
+  ...encoder.encode(ESC + "@" + receiptLines.join("\n") + "\n"),
+  ...buildWebsiteQrBitmapBytes(),
+  ...encoder.encode(
+    "\n" + centerText(WEBSITE_LABEL) + "\n\n\n\n" + GS + "V" + "\x42" + "\x00"
+  ),
+];
+const receiptHex = receiptBytes
+  .map(function (byte) {
+    return byte.toString(16).padStart(2, "0");
+  })
+  .join("");
 
 return [
   {
     type: "raw",
     format: "command",
-    flavor: "plain",
-    data: receiptText,
+    flavor: "hex",
+    data: receiptHex,
   },
 ];
 }
