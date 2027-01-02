@@ -5,6 +5,7 @@ import "./styles/index.css";
 import { formatRupiah } from "./lib/format";
 import { logoTelonMindi } from "./assets/logoTelonMindi";
 import { logoTelonMindiIcon } from "./assets/logoTelonMindiIcon";
+import qrWebsiteToko from "./assets/qrWebsiteToko.svg";
 import {
   fetchProductsFromSupabase,
   fetchProductVariantsFromSupabase,
@@ -7299,6 +7300,17 @@ function ReceiptModal({ transaction, settings, onClose }) {
       <p>{formatWhatsAppNumber(settings.phone)}</p>
     </>
   ) : null}
+
+  <div className="receipt-website-qr">
+    <p>Belanja online: scan QR</p>
+    <img
+      src={qrWebsiteToko}
+      alt="QR code website Toko Telon Mindi"
+      width="132"
+      height="132"
+    />
+    <p className="receipt-website-url">toko-telon-mindi.vercel.app</p>
+  </div>
 </div>
         </div>
 

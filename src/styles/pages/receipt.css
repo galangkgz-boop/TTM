@@ -219,6 +219,32 @@
   line-height: 1.35;
 }
 
+.receipt-website-qr {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.receipt-website-qr p {
+  color: #111827;
+  font-weight: 850;
+}
+
+.receipt-website-qr img {
+  display: block;
+  width: 132px;
+  height: 132px;
+  margin: 6px auto;
+  background: #ffffff;
+  image-rendering: pixelated;
+}
+
+.receipt-note .receipt-website-url {
+  color: #111827;
+  font-size: 10px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
 /* Actions */
 
 .receipt-actions {
@@ -325,6 +351,11 @@
   .receipt-grand-total span,
   .receipt-grand-total strong {
     font-size: 13px !important;
+  }
+
+  .receipt-website-qr img {
+    width: 30mm !important;
+    height: 30mm !important;
   }
 
   @page {
